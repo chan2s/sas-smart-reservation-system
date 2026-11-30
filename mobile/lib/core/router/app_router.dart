@@ -58,6 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return path == '/splash' ? null : '/splash';
       }
       if (user == null) {
+        if (path == '/splash') return '/login';
         if (isPublic) return null;
         final from = Uri.encodeComponent(state.uri.toString());
         return '/login?from=$from';

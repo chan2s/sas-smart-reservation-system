@@ -17,24 +17,10 @@ import 'api_exception.dart';
 /// - never logs request bodies or tokens.
 class ApiClient {
   ApiClient({required TokenStore tokenStore, Dio? dio}) : _tokens = tokenStore {
-    _dio =
-        dio ??
-        Dio(
-          BaseOptions(
-            baseUrl: AppEnv.apiPrefix,
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 30),
-            headers: const {'Accept': 'application/json'},
-          ),
-        );
-    _refreshDio = Dio(
-      BaseOptions(
-        baseUrl: AppEnv.apiPrefix,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 30),
-        headers: const {'Accept': 'application/json'},
-      ),
-    );
+    _dio = dio ?? Dio(_baseOptions());
+    // Derive the refresh client from the primary client's options so login,
+    // authenticated calls, and refresh always target the same environment.
+    _refreshDio = Dio(_dio.options.copyWith());
     _dio.interceptors.add(
       InterceptorsWrapper(onRequest: _onRequest, onError: _onError),
     );
@@ -46,6 +32,13 @@ class ApiClient {
   final StreamController<void> _sessionExpired =
       StreamController<void>.broadcast();
   Completer<bool>? _refreshing;
+
+  static BaseOptions _baseOptions() => BaseOptions(
+    baseUrl: AppEnv.apiBaseUrl,
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 30),
+    headers: const {'Accept': 'application/json'},
+  );
 
   Stream<void> get sessionExpired => _sessionExpired.stream;
 
@@ -70,7 +63,13 @@ class ApiClient {
     RequestInterceptorHandler handler,
   ) async {
     if (!_isPublic(options.path)) {
-      final access = await _tokens.readAccess();
+      String? access;
+      try {
+        access = await _tokens.readAccess().timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // Let the request fail normally if Keystore access is unavailable;
+        // never strand a request in an interceptor.
+      }
       if (access != null && access.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $access';
       }
@@ -84,15 +83,25 @@ class ApiClient {
   ) async {
     final status = error.response?.statusCode;
     final alreadyRetried = error.requestOptions.extra['retried'] == true;
-    if (status != 401 ||
-        alreadyRetried ||
-        _isPublic(error.requestOptions.path)) {
+    if (status != 401 || _isPublic(error.requestOptions.path)) {
+      handler.next(error);
+      return;
+    }
+    if (alreadyRetried) {
+      await _expireSession();
       handler.next(error);
       return;
     }
 
-    final refresh = await _tokens.readRefresh();
+    String? refresh;
+    try {
+      refresh = await _tokens.readRefresh().timeout(const Duration(seconds: 5));
+    } catch (_) {
+      handler.next(error);
+      return;
+    }
     if (refresh == null || refresh.isEmpty) {
+      await _expireSession();
       handler.next(error);
       return;
     }
@@ -103,7 +112,10 @@ class ApiClient {
       return;
     }
 
-    final access = await _tokens.readAccess();
+    final access = await _tokens
+        .readAccess()
+        .timeout(const Duration(seconds: 5), onTimeout: () => null)
+        .catchError((_) => null);
     if (access == null || access.isEmpty) {
       handler.next(error);
       return;
@@ -129,8 +141,11 @@ class ApiClient {
     _refreshing = completer;
     () async {
       try {
-        final refresh = await _tokens.readRefresh();
+        final refresh = await _tokens.readRefresh().timeout(
+          const Duration(seconds: 5),
+        );
         if (refresh == null || refresh.isEmpty) {
+          await _expireSession();
           completer.complete(false);
           return;
         }
@@ -141,6 +156,7 @@ class ApiClient {
         final data = response.data ?? const {};
         final access = data['access']?.toString();
         if (access == null || access.isEmpty) {
+          await _expireSession();
           completer.complete(false);
           return;
         }
@@ -151,9 +167,8 @@ class ApiClient {
         completer.complete(true);
       } on DioException catch (error) {
         final status = error.response?.statusCode;
-        if (status == 401 || status == 403) {
-          await _tokens.clear();
-          if (!_sessionExpired.isClosed) _sessionExpired.add(null);
+        if (status == 400 || status == 401 || status == 403) {
+          await _expireSession();
         }
         completer.complete(false);
       } catch (_) {
@@ -164,6 +179,17 @@ class ApiClient {
     }();
 
     return completer.future;
+  }
+
+  Future<void> _expireSession() async {
+    try {
+      await _tokens.clear();
+    } catch (_) {
+      // The auth state still has to be invalidated if secure storage itself
+      // fails while clearing an already rejected session.
+    } finally {
+      if (!_sessionExpired.isClosed) _sessionExpired.add(null);
+    }
   }
 
   Future<T> _run<T>(

@@ -23,33 +23,46 @@ class AuthController extends AsyncNotifier<AppUser?> {
     ref.onDispose(subscription.cancel);
 
     final tokens = ref.watch(tokenStoreProvider);
-    final access = await tokens.readAccess();
+    String? access;
+    try {
+      access = await tokens.readAccess().timeout(_restoreTimeout);
+    } catch (_) {
+      // Secure storage can fail during device startup (for example, while the
+      // Keystore is initializing). Do not authenticate from a profile cache
+      // unless a stored session was confirmed.
+      return null;
+    }
     if (access == null || access.isEmpty) return null;
 
     try {
       final result = await _repo.me().timeout(_restoreTimeout);
       return result;
     } on TimeoutException {
-      state = const AsyncLoading();
-      final cached = await _repo.cachedProfile();
-      if (cached != null) return cached;
-      ref.read(authRepositoryProvider).logout();
-      return null;
+      return _cachedProfile();
     } on ApiException catch (error) {
       if (error.status == 401 || error.status == 403) {
-        await _repo.logout();
-        return null;
+        // A rejected refresh clears the token store. If the tokens remain,
+        // refresh failed because the device could not reach the server, so an
+        // offline cached profile can still be used.
+        final stillHasSession = await tokens
+            .readAccess()
+            .timeout(_restoreTimeout, onTimeout: () => null)
+            .catchError((_) => null);
+        if (stillHasSession == null || stillHasSession.isEmpty) return null;
+        return _cachedProfile();
       }
       // Network failure: keep the secure session and show the cached profile
       // so the user can browse saved data. Writes still fail at the server.
-      final cached = await _repo.cachedProfile();
-      if (cached != null) return cached;
-      ref.read(authRepositoryProvider).logout();
-      return null;
+      return _cachedProfile();
     } catch (_) {
-      final cached = await _repo.cachedProfile();
-      if (cached != null) return cached;
-      ref.read(authRepositoryProvider).logout();
+      return _cachedProfile();
+    }
+  }
+
+  Future<AppUser?> _cachedProfile() async {
+    try {
+      return await _repo.cachedProfile().timeout(_restoreTimeout);
+    } catch (_) {
       return null;
     }
   }
@@ -77,10 +90,12 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<AppUser?> refreshUser() async {
     try {
-      final user = await _repo.me();
+      final user = await _repo.me().timeout(_restoreTimeout);
       state = AsyncData(user);
       return user;
     } on ApiException {
+      return state.valueOrNull;
+    } catch (_) {
       return state.valueOrNull;
     }
   }
