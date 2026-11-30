@@ -39,6 +39,7 @@ from .serializers import (
     validate_equipment_image,
 )
 from .services import (
+    equipment_reservation_breakdown,
     equipment_stats,
     equipment_usage_history,
     reconcile_status,
@@ -459,6 +460,23 @@ class EquipmentViewSet(viewsets.ModelViewSet):
         """Reservation usage history for one piece of equipment."""
         equipment = self.get_object()
         return Response(equipment_usage_history(equipment.id))
+
+    @action(detail=True, methods=["get"])
+    def reservation_breakdown(self, request, pk=None):
+        """Reservation breakdown for one piece of equipment.
+
+        Returns the reservations contributing to the reserved quantity,
+        including organization name, date/time, quantity, and status.
+        Supports date filtering via query params.
+        """
+        equipment = self.get_object()
+        date_str = request.query_params.get("date")
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        breakdown = equipment_reservation_breakdown(
+            equipment.id, date_str, start, end
+        )
+        return Response(breakdown)
 
     @action(detail=True, methods=["get", "post"])
     def maintenance(self, request, pk=None):

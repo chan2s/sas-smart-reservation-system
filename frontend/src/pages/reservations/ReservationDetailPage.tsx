@@ -133,17 +133,21 @@ export function ReservationDetailPage() {
         />
       )
     }
-    return (
-      <EmptyState
-        title="Unable to load this reservation"
-        description={
-          error instanceof ApiError && error.message
-            ? error.message
-            : 'Check your connection and try again.'
-        }
-        action={<Button onClick={() => void refetch()}>Try again</Button>}
-      />
-    )
+    // A transport/server failure keeps the restored reservation visible — this
+    // is the offline detail view. Only a definitive 404 above removes it.
+    if (!reservation) {
+      return (
+        <EmptyState
+          title="Unable to load this reservation"
+          description={
+            error instanceof ApiError && error.message
+              ? error.message
+              : 'Check your connection and try again.'
+          }
+          action={<Button onClick={() => void refetch()}>Try again</Button>}
+        />
+      )
+    }
   }
 
   if (isLoading || !reservation) {

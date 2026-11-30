@@ -243,6 +243,7 @@ export function EquipmentPage() {
                   <th className="px-5 py-3.5">Equipment</th>
                   <th className="px-4 py-3.5">Category</th>
                   <th className="px-4 py-3.5">Total Quantity</th>
+                  <th className="px-4 py-3.5">Reserved</th>
                   <th className="px-4 py-3.5">Available</th>
                   <th className="px-4 py-3.5">Condition</th>
                   <th className="px-4 py-3.5">Status</th>
@@ -378,6 +379,21 @@ function EquipmentTableRow({
         {item.total_quantity} {item.unit}
       </td>
       <td className="px-4 py-4 text-sm tabular-nums text-body">
+        {item.availability.reserved > 0 ? (
+          <button
+            type="button"
+            className="font-medium text-status-approved underline hover:text-status-approved-dark"
+            onClick={() => {
+              // @todo: show reservation breakdown modal
+            }}
+          >
+            {Math.min(item.availability.reserved, item.total_quantity)}
+          </button>
+        ) : (
+          <span className="text-muted">—</span>
+        )}
+      </td>
+      <td className="px-4 py-4 text-sm tabular-nums text-body">
         <span
           className={cn(
             'font-medium',
@@ -390,11 +406,6 @@ function EquipmentTableRow({
         >
           {item.availability.available}
         </span>
-        {item.availability.reserved > 0 && (
-          <span className="ml-1 text-xs text-muted">
-            · {Math.min(item.availability.reserved, item.total_quantity)} reserved
-          </span>
-        )}
       </td>
       <td className="px-4 py-4">
         <ConditionBadge condition={item.condition} />
@@ -494,6 +505,14 @@ function EquipmentMobileRow({
         <p className="text-[13px] text-body">
           <span className="font-semibold text-ink tabular-nums">{item.total_quantity}</span> total
           {' · '}
+          {item.availability.reserved > 0 && (
+            <>
+              <span className="text-status-approved">
+                {Math.min(item.availability.reserved, item.total_quantity)} reserved
+              </span>
+              {' · '}
+            </>
+          )}
           <span
             className={cn(
               'font-semibold tabular-nums',
@@ -507,14 +526,6 @@ function EquipmentMobileRow({
             {item.availability.available}
           </span>{' '}
           available
-          {item.availability.reserved > 0 && (
-            <>
-              {' · '}
-              <span className="text-muted">
-                {Math.min(item.availability.reserved, item.total_quantity)} reserved
-              </span>
-            </>
-          )}
         </p>
         <ConditionBadge condition={item.condition} />
       </div>

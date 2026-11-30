@@ -58,6 +58,7 @@ import {
 } from '@/lib/reservationDraft'
 import { useAuth } from '@/hooks/useAuth'
 import { useOffline } from '@/hooks/useOffline'
+import { enqueueReservationCreate } from '@/lib/offline/operations'
 import { OrganizationStatusNotice } from '@/components/organizations/OrganizationStatusNotice'
 import { cn, formatDateTime, formatTime } from '@/lib/utils'
 import { manilaCalendarDate } from '@/components/reservations/wizard-steps'
@@ -284,6 +285,7 @@ export function ReservationWizardPage() {
   // Bumped on a failed Continue so the Details step can focus the first error.
   const [focusAttempt, setFocusAttempt] = useState(0)
   const [submitted, setSubmitted] = useState<ReservationDetail | PublicReservationSubmission | null>(null)
+  const [queuedOffline, setQueuedOffline] = useState(false)
   const [editOTP, setEditOTP] = useState<{
     session: string
     expiresAt: string
@@ -750,6 +752,19 @@ export function ReservationWizardPage() {
   const canSubmit =
     scheduleComplete && !dateInvalid && canProceed && availabilityOk
 
+  // A new reservation reached the review step while online, then the backend
+  // became unreachable. It can be saved locally and submitted later; the
+  // backend revalidates availability when it synchronizes, so this is never an
+  // approval and never reserves the slot. Editing an existing reservation is
+  // deliberately NOT queueable (it requires the server's OTP/version checks).
+  const canQueueOffline =
+    !online &&
+    !publicFlow &&
+    !isEditing &&
+    scheduleComplete &&
+    !dateInvalid &&
+    canProceed
+
   // Per-step Continue gate. Required fields must be valid AND, on the steps
   // where availability matters, the check must have succeeded for the current
   // configuration. Users not allowed to reserve (e.g. a pending external
@@ -874,15 +889,7 @@ export function ReservationWizardPage() {
     // Defence in depth: the backend re-validates availability on submit and
     // returns 409, but never send a request for a configuration that has not
     // passed the current availability check.
-    if (!canSubmit || facilityId == null || missingDetails.length > 0) return
-    // Never attempt a submission without a reachable backend: a queued request
-    // could be replayed later and appear to succeed out of context.
-    if (!online) {
-      setStepError(
-        "You're offline — a reservation cannot be submitted without a connection. Nothing was sent.",
-      )
-      return
-    }
+    if ((!canSubmit && !canQueueOffline) || facilityId == null || missingDetails.length > 0) return
     const draft: WizardDraft = {
       facilityId,
       dateISO,
@@ -987,6 +994,24 @@ export function ReservationWizardPage() {
       ...(approvalLetterFile ? { approval_letter_image: approvalLetterFile } : {}),
     }
 
+    // Offline: persist the request in IndexedDB instead of attempting a
+    // request that cannot reach Django. It stays a LOCAL pending item until
+    // the queue synchronizes it and the backend confirms a reservation id.
+    if (!online) {
+      if (!user) return
+      try {
+        await enqueueReservationCreate(user.id, payload)
+        clearDraft(publicFlow)
+        setQueuedOffline(true)
+        document.querySelector('main')?.scrollTo({ top: 0 })
+      } catch {
+        setStepError(
+          'This reservation could not be saved on this device. Check that browser storage is available and try again.',
+        )
+      }
+      return
+    }
+
     createReservation.mutate(payload, {
       onSuccess: (reservation) => {
         clearDraft(publicFlow)
@@ -1065,6 +1090,47 @@ export function ReservationWizardPage() {
     const timer = window.setTimeout(() => navigate(destination), 900)
     return () => window.clearTimeout(timer)
   }, [editOTPSuccess, editingId, publicEditReference, navigate])
+
+  // ------------------------------------------------------------------
+  // Offline queue confirmation — explicitly NOT an official reservation.
+  // ------------------------------------------------------------------
+  if (queuedOffline) {
+    return (
+      <div className="mx-auto max-w-xl">
+        <Card className="p-8 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-status-pending-bg text-status-pending">
+            <WifiOff className="size-7" aria-hidden />
+          </span>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight text-ink">
+            Saved on this device
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-[15px] text-body">
+            GSO RESERVE is unreachable, so this request has not been submitted yet. It will
+            synchronize automatically when the server is available, and GSO will then review it.
+            Nothing is approved and the slot is not reserved until the server confirms it.
+          </p>
+          <p className="mx-auto mt-3 max-w-md text-sm text-status-pending">
+            Keep this browser's site data until synchronization completes — clearing it removes the
+            saved request.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/offline"
+              className="inline-flex h-10 items-center rounded-lg bg-brand px-4 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              View saved changes
+            </Link>
+            <Link
+              to="/reservations"
+              className="inline-flex h-10 items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-line-strong"
+            >
+              Back to reservations
+            </Link>
+          </div>
+        </Card>
+      </div>
+    )
+  }
 
   // ------------------------------------------------------------------
   // Post-submit confirmation (uses the backend's actual status)
@@ -1566,8 +1632,9 @@ export function ReservationWizardPage() {
             >
               <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
-                You&apos;re offline. Availability and submission require the GSO RESERVE
-                server — nothing you do here is sent, and no reservation is created.
+                You&apos;re offline. Availability cannot be checked, so a new request can only
+                be saved on this device and synchronized later — it is not an approved
+                reservation and does not hold the slot.
               </span>
             </p>
           )}
@@ -1611,14 +1678,16 @@ export function ReservationWizardPage() {
                 onClick={submit}
                 loading={createReservation.isPending || editOTPLoading}
                 disabled={
-                  canSubmit === false ||
-                  !online ||
+                  (canSubmit === false && !canQueueOffline) ||
+                  (!online && !canQueueOffline) ||
                   createReservation.isPending ||
                   editOTPLoading
                 }
                 title={
                   !online
-                    ? "You're offline — a reservation cannot be submitted without a connection."
+                    ? canQueueOffline
+                      ? "You're offline — this request will be saved on this device and synchronized later."
+                      : "You're offline — availability must be checked online before this request can be saved."
                     : !canProceed
                       ? user?.reservation_block_reason
                       : !availabilityOk
@@ -1628,9 +1697,11 @@ export function ReservationWizardPage() {
               >
                 {isEditing
                   ? 'Save changes'
-                  : isAdmin
-                    ? 'Create approved reservation'
-                    : 'Submit reservation'}{' '}
+                  : !online && canQueueOffline
+                    ? 'Save for later'
+                    : isAdmin
+                      ? 'Create approved reservation'
+                      : 'Submit reservation'}{' '}
                 <ArrowRight className="size-4" />
               </Button>
             )}

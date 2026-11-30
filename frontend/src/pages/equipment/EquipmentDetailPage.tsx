@@ -51,7 +51,7 @@ export function EquipmentDetailPage() {
   const equipmentId = Number(id)
   const { toast } = useToast()
   const { isStaff, isViewOnly } = useAuth()
-  const { data: item, isLoading } = useEquipmentItem(equipmentId)
+  const { data: item, isLoading, isError, refetch } = useEquipmentItem(equipmentId)
   const { data: history } = useEquipmentHistory(equipmentId)
   const { data: categories } = useEquipmentCategories()
   const reportIssue = useReportEquipmentIssue(equipmentId)
@@ -75,6 +75,15 @@ export function EquipmentDetailPage() {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   if (isLoading || !item) {
+    if (isError && !isLoading) {
+      return (
+        <EmptyState
+          title="This equipment isn't saved for offline use"
+          description="It will be available after you open it once with a connection to GSO RESERVE."
+          action={<Button onClick={() => void refetch()}>Try again</Button>}
+        />
+      )
+    }
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-1/3" />

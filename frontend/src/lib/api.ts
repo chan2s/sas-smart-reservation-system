@@ -602,8 +602,14 @@ export interface CreateReservationPayload {
   requester_type?: RequesterType
   /** Rebook / "request new schedule": the expired reservation this one is from. */
   rebooked_from_id?: number
-  /** Administrator-only idempotency key; a retry returns the same reservation. */
+  /** Idempotency key; a retry returns the same reservation (never a duplicate). */
   client_request_id?: string
+  /**
+   * Set only by the offline queue. It tells Django the submission was captured
+   * without a live availability check, so it must never be auto-approved and
+   * must be revalidated against current availability.
+   */
+  offline_queued?: boolean
   approval_letter_image?: File
 }
 

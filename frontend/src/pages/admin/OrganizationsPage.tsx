@@ -300,7 +300,7 @@ export function OrganizationsPage() {
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         {/* Queue */}
         <Card className="self-start">
-          {list.isError && (
+          {list.isError && organizations.length === 0 && (
             <EmptyState
               title="Unable to load organizations"
               description="Please try again in a moment."

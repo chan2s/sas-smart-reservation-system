@@ -30,13 +30,22 @@ export function FacilityDetailPage() {
   const { isStaff, isViewOnly } = useAuth()
   const [viewerOpen, setViewerOpen] = useState(false)
   const [viewerIndex, setViewerIndex] = useState(0)
-  const { data: facility, isLoading } = useFacility(facilityId)
+  const { data: facility, isLoading, isError, refetch } = useFacility(facilityId)
   const { data: reservations } = useReservations({ facility: facilityId })
   // Resources assigned to THIS facility — the admin-configured list, never
   // the global equipment inventory.
   const { data: resources } = useFacilityResources(facilityId)
 
   if (isLoading || !facility) {
+    if (isError && !isLoading) {
+      return (
+        <EmptyState
+          title="This facility isn't saved for offline use"
+          description="It will be available after you open it once with a connection to GSO RESERVE."
+          action={<Button onClick={() => void refetch()}>Try again</Button>}
+        />
+      )
+    }
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-1/3" />

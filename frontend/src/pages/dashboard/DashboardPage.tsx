@@ -120,11 +120,14 @@ export function DashboardPage() {
               </span>
               <div>
                 <p className="text-[15px] font-semibold text-ink">
-                  Couldn't load dashboard statistics
+                  {summary
+                    ? 'Showing saved dashboard statistics'
+                    : "Couldn't load dashboard statistics"}
                 </p>
                 <p className="mt-0.5 text-sm text-body">
-                  The server didn't return the latest numbers. Nothing shown below is a
-                  placeholder — retry to load real data.
+                  {summary
+                    ? 'Showing the statistics saved from your last connection — they may be outdated. Retry when GSO RESERVE is reachable.'
+                    : "The server didn't return the latest numbers. Nothing shown below is a placeholder — retry to load real data."}
                 </p>
               </div>
             </div>

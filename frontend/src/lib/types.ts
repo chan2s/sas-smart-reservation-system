@@ -399,7 +399,19 @@ export interface EquipmentAvailability {
   available: number
   reserved: number
   under_maintenance: number
-  status: AvailabilityLevel
+  status: string
+}
+
+export interface ReservationBreakdownItem {
+  reservation_id: string
+  organization_name: string
+  event_name: string
+  date: string
+  start_time: string
+  end_time: string
+  quantity: number
+  status: string
+  status_label: string
 }
 
 export interface EquipmentCategory {
@@ -466,6 +478,7 @@ export interface Equipment {
   /** True when the item must be archived rather than hard-deleted on removal. */
   has_history: boolean
   availability: EquipmentAvailability
+  reservation_breakdown?: ReservationBreakdownItem[]
   open_maintenance?: number
   /**
    * The current user's own OPEN maintenance report for this item, or null.

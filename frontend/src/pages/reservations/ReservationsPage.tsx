@@ -74,7 +74,10 @@ export function ReservationsPage() {
   // Distinguish LOADING / ERROR / EMPTY / DATA. An API failure (401, 403,
   // 500, network) must never render as "No reservations found" — that would
   // falsely tell an administrator the records do not exist.
-  if (error) {
+  // Only a failure with nothing cached is a full-page error. When a request
+  // fails but restored data exists, keep showing that data (clearly marked)
+  // instead of replacing a populated table with an error card.
+  if (error && !data) {
     const apiError = error as { status?: number; message?: string }
     return (
       <div>
@@ -124,6 +127,19 @@ export function ReservationsPage() {
           )
         }
       />
+
+      {error && data && (
+        <div className="mt-6 flex flex-col gap-2 rounded-xl border border-status-pending/30 bg-status-pending-bg px-4 py-3 text-[13px] text-body sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-pending" aria-hidden />
+            Showing saved reservations from your last connection. Availability and approvals
+            require GSO RESERVE.
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
 
       <div className="mt-8">
         <Tabs items={tabItems} active={status} onChange={setStatus} />

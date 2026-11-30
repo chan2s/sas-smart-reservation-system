@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarDays, Database, Package, RefreshCw, TriangleAlert, Users } from 'lucide-react'
 import { PageHeader, EmptyState, Skeleton } from '@/components/ui/Misc'
+import { OfflineSyncPanel } from '@/components/offline/OfflineSyncPanel'
 import { useOffline } from '@/hooks/useOffline'
 import {
   useOfflineEquipment,
@@ -84,6 +85,8 @@ export function OfflinePage() {
           saved backup.
         </div>
       )}
+
+      <OfflineSyncPanel />
 
       {/* Tabs */}
       <div className="mt-6 flex flex-wrap gap-2">

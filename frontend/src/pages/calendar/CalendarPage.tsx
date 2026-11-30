@@ -263,7 +263,7 @@ export function CalendarPage() {
       <Card padding="none" className="mt-6 overflow-hidden">
         {isLoading ? (
           <CalendarSkeleton />
-        ) : isError ? (
+        ) : isError && !events?.length ? (
           <div className="flex flex-col items-start gap-3 p-6">
             <div className="flex items-center gap-3">
               <svg className="shrink-0 size-5 text-status-rejected" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

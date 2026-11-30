@@ -108,6 +108,7 @@ class EquipmentSerializer(serializers.ModelSerializer):
         source="get_pricing_method_display", read_only=True
     )
     availability = serializers.SerializerMethodField()
+    reservation_breakdown = serializers.SerializerMethodField()
     has_history = serializers.SerializerMethodField()
     is_active = serializers.BooleanField(required=False)
     #: Rental pricing is configured only through the equipment endpoints, which
@@ -189,6 +190,7 @@ class EquipmentSerializer(serializers.ModelSerializer):
             "is_active",
             "has_history",
             "availability",
+            "reservation_breakdown",
             "created_at",
             "updated_at",
         )
@@ -245,6 +247,14 @@ class EquipmentSerializer(serializers.ModelSerializer):
             getattr(obj, "_has_reservation_history", obj.reservation_items.exists())
             or getattr(obj, "_has_maintenance_history", obj.maintenance_records.exists())
         )
+
+    def get_reservation_breakdown(self, obj):
+        request = self.context.get("request")
+        from .services import equipment_reservation_breakdown
+        date_str = request.query_params.get("date") if request else None
+        start = request.query_params.get("start") if request else None
+        end = request.query_params.get("end") if request else None
+        return equipment_reservation_breakdown(obj.id, date_str, start, end)
 
     def validate(self, attrs):
         """Keep form-parsed writes from accidentally deactivating equipment.

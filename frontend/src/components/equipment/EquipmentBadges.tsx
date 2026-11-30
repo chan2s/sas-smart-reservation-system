@@ -7,21 +7,32 @@ export function EquipmentStatusBadge({
   item: Pick<Equipment, 'is_active' | 'status' | 'availability'>
 }) {
   if (!item.is_active) return <Badge tone="gray">Archived</Badge>
-  switch (item.status) {
+  
+  // Use the availability status from the backend which now provides
+  // more meaningful labels: AVAILABLE, PARTIALLY_AVAILABLE, RESERVED,
+  // UNDER_MAINTENANCE, UNAVAILABLE, RETIRED
+  switch (item.availability.status) {
     case 'AVAILABLE':
-      return item.availability.status === 'PARTIAL' ? (
-        <Badge tone="sky">In use</Badge>
-      ) : item.availability.status === 'UNAVAILABLE' ? (
-        <Badge tone="rose">Unavailable</Badge>
-      ) : (
-        <Badge tone="emerald">Available</Badge>
-      )
-    case 'MAINTENANCE':
-      return <Badge tone="orange">Under maintenance</Badge>
+      return <Badge tone="emerald">Available</Badge>
+    case 'PARTIALLY_AVAILABLE':
+      return <Badge tone="sky">Partially Available</Badge>
+    case 'RESERVED':
+      return <Badge tone="violet">Reserved</Badge>
+    case 'UNDER_MAINTENANCE':
+      return <Badge tone="orange">Under Maintenance</Badge>
     case 'UNAVAILABLE':
       return <Badge tone="rose">Unavailable</Badge>
     case 'RETIRED':
       return <Badge tone="gray">Retired</Badge>
+    default:
+      // Fallback for backward compatibility with old status values
+      if (item.availability.available === 0) {
+        return <Badge tone="rose">Unavailable</Badge>
+      }
+      if (item.availability.available < item.total_quantity) {
+        return <Badge tone="sky">Partially Available</Badge>
+      }
+      return <Badge tone="emerald">Available</Badge>
   }
 }
 

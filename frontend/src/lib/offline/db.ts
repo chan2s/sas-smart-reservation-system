@@ -12,7 +12,10 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 
 const DB_NAME = 'sas-reserve-offline'
-const DB_VERSION = 1
+// v2 adds the TanStack Query snapshot, the pending-operation queue, the
+// synchronization log and the cached session profile. One database, one
+// upgrade path — never a second offline database.
+const DB_VERSION = 2
 
 /** Minimal, non-sensitive projections (mirrors src/lib/offline/projections.ts). */
 export interface OfflineFacility {
@@ -59,6 +62,58 @@ interface MetaRecord {
   syncedAt?: string
 }
 
+/**
+ * A queued write that failed (or was never attempted) while the backend was
+ * unreachable. Only operations explicitly supported offline are ever queued.
+ */
+export type OfflineOperationKind =
+  | 'reservation.create'
+  | 'reservation.upload_approval_letter'
+
+export type OfflineOperationStatus = 'PENDING' | 'SYNCING' | 'SYNCED' | 'FAILED'
+
+export interface OfflineOperation {
+  /** Unique operation id; also sent as the reservation idempotency key. */
+  id: string
+  ownerId: number
+  kind: OfflineOperationKind
+  /** Pending reservation payload or file-upload payload (Blob/File safe). */
+  payload: unknown
+  /** Existing record this operation targets, when applicable. */
+  targetId: number | null
+  status: OfflineOperationStatus
+  createdAt: string
+  updatedAt: string
+  retryCount: number
+  lastError: string | null
+  /** Backend response summary, kept only for the local sync history UI. */
+  result: unknown
+  syncedAt: string | null
+}
+
+export interface OfflineSyncLogEntry {
+  id?: number
+  ownerId: number
+  operationId: string
+  kind: OfflineOperationKind
+  outcome: 'SYNCED' | 'FAILED'
+  message: string
+  at: string
+}
+
+export interface PersistedQuerySnapshot {
+  key: 'current'
+  ownerId: number
+  savedAt: string
+  state: unknown
+}
+
+export interface CachedSessionUser {
+  key: 'user'
+  user: unknown
+  savedAt: string
+}
+
 export interface BackupMeta {
   ownerId: number | null
   username: string
@@ -70,6 +125,18 @@ interface OfflineSchema extends DBSchema {
   equipment: { key: number; value: OfflineEquipment }
   reservations: { key: number; value: OfflineReservation }
   meta: { key: MetaRecord['key']; value: MetaRecord }
+  queryCache: { key: string; value: PersistedQuerySnapshot }
+  operations: {
+    key: string
+    value: OfflineOperation
+    indexes: { 'by-owner': number; 'by-status': string }
+  }
+  syncLog: {
+    key: number
+    value: OfflineSyncLogEntry
+    indexes: { 'by-owner': number }
+  }
+  session: { key: string; value: CachedSessionUser }
 }
 
 let dbPromise: Promise<IDBPDatabase<OfflineSchema>> | null = null
@@ -89,6 +156,24 @@ function getDb(): Promise<IDBPDatabase<OfflineSchema>> {
         }
         if (!db.objectStoreNames.contains('meta')) {
           db.createObjectStore('meta', { keyPath: 'key' })
+        }
+        if (!db.objectStoreNames.contains('queryCache')) {
+          db.createObjectStore('queryCache', { keyPath: 'key' })
+        }
+        if (!db.objectStoreNames.contains('operations')) {
+          const store = db.createObjectStore('operations', { keyPath: 'id' })
+          store.createIndex('by-owner', 'ownerId')
+          store.createIndex('by-status', 'status')
+        }
+        if (!db.objectStoreNames.contains('syncLog')) {
+          const store = db.createObjectStore('syncLog', {
+            keyPath: 'id',
+            autoIncrement: true,
+          })
+          store.createIndex('by-owner', 'ownerId')
+        }
+        if (!db.objectStoreNames.contains('session')) {
+          db.createObjectStore('session', { keyPath: 'key' })
         }
       },
     })
@@ -194,5 +279,165 @@ export async function clearBackup(): Promise<void> {
     tx.objectStore('reservations').clear(),
     tx.objectStore('meta').clear(),
   ])
+  await tx.done
+}
+
+// ---------------------------------------------------------------------------
+// Persisted TanStack Query snapshot
+// ---------------------------------------------------------------------------
+
+const QUERY_CACHE_KEY = 'current'
+
+/** Read the persisted query snapshot (owner check is the caller's job). */
+export async function readQuerySnapshot(): Promise<PersistedQuerySnapshot | null> {
+  const db = await getDb()
+  return (await db.get('queryCache', QUERY_CACHE_KEY)) ?? null
+}
+
+export async function writeQuerySnapshot(
+  ownerId: number,
+  state: unknown,
+  savedAt = new Date().toISOString(),
+): Promise<void> {
+  const db = await getDb()
+  await db.put('queryCache', {
+    key: QUERY_CACHE_KEY,
+    ownerId,
+    savedAt,
+    state,
+  })
+}
+
+export async function clearQuerySnapshot(): Promise<void> {
+  const db = await getDb()
+  await db.delete('queryCache', QUERY_CACHE_KEY)
+}
+
+// ---------------------------------------------------------------------------
+// Cached session profile (never authentication tokens)
+// ---------------------------------------------------------------------------
+
+/** Store the non-sensitive profile needed to render the shell while offline. */
+export async function writeCachedUser(user: unknown): Promise<void> {
+  const db = await getDb()
+  await db.put('session', {
+    key: 'user',
+    user,
+    savedAt: new Date().toISOString(),
+  })
+}
+
+export async function readCachedUser<T>(): Promise<T | null> {
+  const db = await getDb()
+  const row = await db.get('session', 'user')
+  return (row?.user as T | undefined) ?? null
+}
+
+export async function clearCachedUser(): Promise<void> {
+  const db = await getDb()
+  await db.delete('session', 'user')
+}
+
+// ---------------------------------------------------------------------------
+// Pending operation queue
+// ---------------------------------------------------------------------------
+
+/** Add an operation to the durable queue. */
+export async function putOperation(operation: OfflineOperation): Promise<void> {
+  const db = await getDb()
+  await db.put('operations', operation)
+}
+
+export async function getOperation(id: string): Promise<OfflineOperation | null> {
+  const db = await getDb()
+  return (await db.get('operations', id)) ?? null
+}
+
+/** Every operation belonging to one account, oldest first. */
+export async function listOperations(ownerId: number): Promise<OfflineOperation[]> {
+  const db = await getDb()
+  const rows = await db.getAllFromIndex('operations', 'by-owner', ownerId)
+  return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+/** Operations still awaiting a backend confirmation, oldest first. */
+export async function listPendingOperations(ownerId: number): Promise<OfflineOperation[]> {
+  const rows = await listOperations(ownerId)
+  return rows.filter((row) => row.status === 'PENDING' || row.status === 'SYNCING')
+}
+
+export async function updateOperation(
+  id: string,
+  patch: Partial<Omit<OfflineOperation, 'id' | 'ownerId' | 'kind' | 'createdAt'>>,
+): Promise<OfflineOperation | null> {
+  const db = await getDb()
+  const current = await db.get('operations', id)
+  if (!current) return null
+  const next: OfflineOperation = {
+    ...current,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  }
+  await db.put('operations', next)
+  return next
+}
+
+export async function deleteOperation(id: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('operations', id)
+}
+
+/** Remove every operation for one account (logout / account switch). */
+export async function clearOperations(ownerId?: number): Promise<void> {
+  const db = await getDb()
+  if (ownerId === undefined) {
+    await db.clear('operations')
+    return
+  }
+  const keys = await db.getAllKeysFromIndex('operations', 'by-owner', ownerId)
+  const tx = db.transaction('operations', 'readwrite')
+  await Promise.all(keys.map((key) => tx.store.delete(key)))
+  await tx.done
+}
+
+// ---------------------------------------------------------------------------
+// Synchronization log
+// ---------------------------------------------------------------------------
+
+export async function appendSyncLog(
+  entry: Omit<OfflineSyncLogEntry, 'id'>,
+): Promise<void> {
+  const db = await getDb()
+  await db.add('syncLog', entry)
+}
+
+/** Newest-first history for one account (bounded for the UI). */
+export async function listSyncLog(
+  ownerId: number,
+  limit = 25,
+): Promise<OfflineSyncLogEntry[]> {
+  const db = await getDb()
+  const rows = await db.getAllFromIndex('syncLog', 'by-owner', ownerId)
+  return rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
+}
+
+/**
+ * Security boundary: remove everything this database holds. Used on logout,
+ * on account switch, and when a restored snapshot belongs to another account.
+ */
+export async function clearAllOfflineData(): Promise<void> {
+  const db = await getDb()
+  const stores = [
+    'facilities',
+    'equipment',
+    'reservations',
+    'meta',
+    'queryCache',
+    'operations',
+    'syncLog',
+    'session',
+  ] as const
+  const tx = db.transaction(stores, 'readwrite')
+  await Promise.all(stores.map((store) => tx.objectStore(store).clear()))
   await tx.done
 }

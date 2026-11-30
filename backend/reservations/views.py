@@ -1200,12 +1200,21 @@ class ReservationViewSet(viewsets.ModelViewSet):
                 incoming["items"] = json.loads(incoming["items"])
             except (TypeError, ValueError):
                 return Response({"items": ["Expected a valid list of reservation resources."]}, status=400)
-        # An administrator's form sends a stable per-submission key. A retried
-        # request (lost response, double click, browser retry) returns the
-        # reservation created the first time: no second reservation, no second
-        # approval email, and no duplicate approval timeline entries.
+        # The client (including the offline queue) sends a stable
+        # per-submission key. A retried request (lost response, double click,
+        # browser retry) returns the reservation created the first time: no
+        # second reservation, no second approval email, and no duplicate
+        # approval timeline entries.
         request_key = str(incoming.get("client_request_id") or "").strip()
-        if request_key and request.user.is_authenticated and request.user.is_admin:
+        # An offline-queued submission was captured without a live availability
+        # check, so it must never use the administrator auto-approval shortcut.
+        offline_queued = str(incoming.get("offline_queued") or "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        if request_key and request.user.is_authenticated:
             existing = Reservation.objects.filter(
                 client_request_id=request_key, created_by=request.user
             ).first()
@@ -1235,7 +1244,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         except IntegrityError:
             # A concurrent retry with the same key won the unique constraint.
             # Reuse that committed reservation instead of surfacing an error.
-            if request_key and request.user.is_admin:
+            if request_key:
                 existing = Reservation.objects.filter(
                     client_request_id=request_key, created_by=request.user
                 ).first()
@@ -1274,6 +1283,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         auto_approved = (
             request.user.is_admin
             and not is_rebook
+            and not offline_queued
             and reservation.requester_type == Reservation.RequesterType.EXTERNAL
         )
         if auto_approved:
