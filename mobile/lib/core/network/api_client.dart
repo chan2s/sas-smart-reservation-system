@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/app_env.dart';
+import '../logging/debug_log.dart';
 import '../storage/token_store.dart';
 import 'api_exception.dart';
 
@@ -20,10 +21,14 @@ class ApiClient {
     _dio = dio ?? Dio(_baseOptions());
     // Derive the refresh client from the primary client's options so login,
     // authenticated calls, and refresh always target the same environment.
-    _refreshDio = Dio(_dio.options.copyWith());
+    _refreshDio = Dio(_dio.options.copyWith())
+      ..httpClientAdapter = _dio.httpClientAdapter;
     _dio.interceptors.add(
       InterceptorsWrapper(onRequest: _onRequest, onError: _onError),
     );
+    // Which environment this build talks to is the first thing to check when
+    // sign-in cannot reach the server at all.
+    httpLog('API root: $baseUrl');
   }
 
   final TokenStore _tokens;
@@ -41,6 +46,9 @@ class ApiClient {
   );
 
   Stream<void> get sessionExpired => _sessionExpired.stream;
+
+  /// Effective API root, for diagnostics only. Never contains credentials.
+  String get baseUrl => _dio.options.baseUrl;
 
   static const _publicPrefixes = <String>[
     '/auth/login/',
@@ -88,6 +96,7 @@ class ApiClient {
       return;
     }
     if (alreadyRetried) {
+      httpLog('${error.requestOptions.path} still 401 after refresh; expiring');
       await _expireSession();
       handler.next(error);
       return;
@@ -96,11 +105,16 @@ class ApiClient {
     String? refresh;
     try {
       refresh = await _tokens.readRefresh().timeout(const Duration(seconds: 5));
-    } catch (_) {
+    } catch (storageError) {
+      httpLog(
+        'Secure storage read failed while refreshing',
+        error: storageError,
+      );
       handler.next(error);
       return;
     }
     if (refresh == null || refresh.isEmpty) {
+      httpLog('401 with no stored refresh token; expiring');
       await _expireSession();
       handler.next(error);
       return;
@@ -124,6 +138,7 @@ class ApiClient {
     final options = error.requestOptions;
     options.headers['Authorization'] = 'Bearer $access';
     options.extra['retried'] = true;
+    httpLog('Retrying ${options.path} with a refreshed access token');
     try {
       final response = await _dio.fetch<dynamic>(options);
       handler.resolve(response);
@@ -145,17 +160,21 @@ class ApiClient {
           const Duration(seconds: 5),
         );
         if (refresh == null || refresh.isEmpty) {
+          httpLog('Refresh skipped: no stored refresh token');
           await _expireSession();
           completer.complete(false);
           return;
         }
+        httpLog('POST /auth/refresh/ started');
         final response = await _refreshDio.post<Map<String, dynamic>>(
           '/auth/refresh/',
           data: {'refresh': refresh},
         );
+        httpLog('POST /auth/refresh/ -> ${response.statusCode}');
         final data = response.data ?? const {};
         final access = data['access']?.toString();
         if (access == null || access.isEmpty) {
+          httpLog('Refresh response had no access token; expiring');
           await _expireSession();
           completer.complete(false);
           return;
@@ -164,14 +183,19 @@ class ApiClient {
           access: access,
           refresh: data['refresh']?.toString(),
         );
+        httpLog('Refresh completed and persisted');
         completer.complete(true);
       } on DioException catch (error) {
         final status = error.response?.statusCode;
+        httpLog(
+          'Refresh failed (type=${error.type.name}, status=${status ?? '-'})',
+        );
         if (status == 400 || status == 401 || status == 403) {
           await _expireSession();
         }
         completer.complete(false);
-      } catch (_) {
+      } catch (error) {
+        httpLog('Refresh failed', error: error);
         completer.complete(false);
       } finally {
         _refreshing = null;
@@ -182,6 +206,7 @@ class ApiClient {
   }
 
   Future<void> _expireSession() async {
+    httpLog('Session expired; clearing stored tokens');
     try {
       await _tokens.clear();
     } catch (_) {
@@ -198,8 +223,18 @@ class ApiClient {
   ) async {
     try {
       final response = await send();
+      httpLog(
+        '${response.requestOptions.method} ${response.requestOptions.path} '
+        '-> ${response.statusCode}',
+      );
       return parse(response.data);
     } on DioException catch (error) {
+      // Log only the request identity and the failure class: never headers,
+      // bodies, tokens or credentials.
+      httpLog(
+        '${error.requestOptions.method} ${error.requestOptions.path} failed '
+        '(type=${error.type.name}, status=${error.response?.statusCode ?? '-'})',
+      );
       throw ApiException.fromDio(error);
     }
   }

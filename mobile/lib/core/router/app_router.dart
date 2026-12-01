@@ -8,6 +8,7 @@ import '../../features/admin/presentation/login_activity_page.dart';
 import '../../features/admin/presentation/user_management_page.dart';
 import '../../features/analytics/presentation/analytics_page.dart';
 import '../../features/analytics/presentation/reports_page.dart';
+import '../../features/auth/domain/user.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/profile_page.dart';
@@ -38,6 +39,7 @@ import '../../features/reservations/presentation/qr_scan_page.dart';
 import '../../features/reservations/presentation/reservation_detail_page.dart';
 import '../../features/reservations/presentation/reservation_edit_page.dart';
 import '../../features/reservations/presentation/reservation_list_page.dart';
+import '../logging/debug_log.dart';
 import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -53,28 +55,36 @@ final routerProvider = Provider<GoRouter>((ref) {
       final user = auth.valueOrNull;
       final path = state.uri.path;
       final isPublic = _isPublicPath(path);
+      // A sign-in submission is a loading state too, but it is not a session
+      // restore: replacing the login form with the splash screen there would
+      // hide the outcome of the attempt (including its error).
+      final signingIn = ref.read(authControllerProvider.notifier).isSigningIn;
 
-      if (auth.isLoading && user == null) {
-        return path == '/splash' ? null : '/splash';
+      if (auth.isLoading && user == null && !signingIn) {
+        return _redirect(path, auth, path == '/splash' ? null : '/splash');
       }
       if (user == null) {
-        if (path == '/splash') return '/login';
+        if (path == '/splash') return _redirect(path, auth, '/login');
         if (isPublic) return null;
         final from = Uri.encodeComponent(state.uri.toString());
-        return '/login?from=$from';
+        return _redirect(path, auth, '/login?from=$from');
       }
       if (path == '/login' || path == '/register' || path == '/splash') {
-        return '/dashboard';
+        return _redirect(path, auth, '/dashboard');
       }
-      if (path.startsWith('/admin') && !user.isAdmin) return '/dashboard';
+      if (path.startsWith('/admin') && !user.isAdmin) {
+        return _redirect(path, auth, '/dashboard');
+      }
       if ((path.startsWith('/organizations') ||
               path.startsWith('/analytics') ||
               path.startsWith('/reports') ||
               path == '/audit-log') &&
           !user.isStaff) {
-        return '/dashboard';
+        return _redirect(path, auth, '/dashboard');
       }
-      if (path == '/scan' && !user.isStaff) return '/dashboard';
+      if (path == '/scan' && !user.isStaff) {
+        return _redirect(path, auth, '/dashboard');
+      }
       if ((path == '/facilities/new' ||
               path == '/equipment/new' ||
               (path.startsWith('/facilities/') &&
@@ -82,10 +92,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               (path.startsWith('/facilities/') && path.endsWith('/edit')) ||
               (path.startsWith('/equipment/') && path.endsWith('/edit'))) &&
           !user.isStaff) {
-        return '/dashboard';
+        return _redirect(path, auth, '/dashboard');
       }
       if (path == '/reservations/new' && !user.canCreateReservations) {
-        return '/dashboard';
+        return _redirect(path, auth, '/dashboard');
       }
       return null;
     },
@@ -299,6 +309,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
   );
 });
+
+/// Applies [target] and logs the decision (debug builds only).
+String? _redirect(String path, AsyncValue<Object?> auth, String? target) {
+  if (target != null) {
+    routerLog('$path -> $target (auth=${_describeAuth(auth)})');
+  }
+  return target;
+}
+
+String _describeAuth(AsyncValue<Object?> auth) {
+  final user = auth.valueOrNull;
+  if (user is AppUser) return 'authenticated:${user.role}';
+  return auth.isLoading ? 'restoring' : 'unauthenticated';
+}
 
 bool _isPublicPath(String path) {
   if (path == '/' ||

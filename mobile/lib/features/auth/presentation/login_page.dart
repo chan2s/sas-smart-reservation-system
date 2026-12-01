@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/logging/debug_log.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
@@ -31,25 +32,51 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
+  /// Where a successful sign-in may go. Only an internal route is accepted, so
+  /// a crafted `from` value can never bounce the user back to a public screen.
+  String get _destination {
+    final raw = widget.redirectTo?.trim();
+    if (raw == null ||
+        raw.isEmpty ||
+        !raw.startsWith('/') ||
+        raw.startsWith('//')) {
+      return '/dashboard';
+    }
+    final path = Uri.tryParse(raw)?.path;
+    if (path == null ||
+        path.isEmpty ||
+        path == '/login' ||
+        path == '/register' ||
+        path == '/splash') {
+      return '/dashboard';
+    }
+    return raw;
+  }
+
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _submitting = true);
     try {
+      authLog('Login form submitted');
       final AppUser user = await ref
           .read(authControllerProvider.notifier)
           .login(_username.text, _password.text);
       if (!mounted) return;
+      final destination = _destination;
+      authLog('Authenticated as ${user.role}; navigating to $destination');
       if (user.isViewOnly) {
         showInfoSnack(
           context,
           'Signed in. Your account is pending approval, so you have view-only access.',
         );
       }
-      context.go(widget.redirectTo ?? '/dashboard');
+      context.go(destination);
     } on ApiException catch (error) {
+      authLog('Login rejected (status=${error.status})');
       if (!mounted) return;
       showInfoSnack(context, error.message, error: true);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      authLog('Login failed', error: error, stackTrace: stackTrace);
       if (!mounted) return;
       showErrorSnack(context, error);
     } finally {
