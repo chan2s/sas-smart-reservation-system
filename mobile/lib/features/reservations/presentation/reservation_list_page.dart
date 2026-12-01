@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/ui.dart';
-import '../../../shared/models/json.dart';
 import '../../../shared/models/reservation.dart';
 import '../../../shared/providers.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -64,17 +63,13 @@ class _ReservationListPageState extends ConsumerState<ReservationListPage> {
       _error = null;
     });
     try {
-      final repo = ref.read(reservationRepositoryProvider);
-      final key = 'reservations:${user.id}:$_status:$_search:$_page';
       final cached = await ref
-          .read(cacheRepositoryProvider)
-          .fetch<ReservationPage>(
+          .read(reservationRepositoryProvider)
+          .listCached(
             ownerId: user.id,
-            key: key,
-            fetch: () =>
-                repo.list(status: _status, search: _search, page: _page),
-            encode: (page) => page.toCacheJson(),
-            decode: (data) => ReservationPage.fromJson(jsonMap(data)),
+            status: _status,
+            search: _search,
+            page: _page,
           );
       if (!mounted) return;
       setState(() {

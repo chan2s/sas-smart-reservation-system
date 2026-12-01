@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../shared/providers.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -49,9 +50,9 @@ class FacilityListPage extends ConsumerWidget {
               await ref.read(facilitiesProvider.future);
             },
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 90),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
               itemCount: list.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final facility = list[index];
                 return Card(
@@ -59,31 +60,31 @@ class FacilityListPage extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => context.push('/facilities/${facility.id}'),
                     child: Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(16),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             child: SizedBox(
-                              width: 58,
-                              height: 58,
+                              width: 68,
+                              height: 68,
                               child: facility.primaryImageUrl == null
                                   ? Container(
-                                      color: Colors.grey.shade100,
+                                      color: AppTheme.secondaryBackground,
                                       child: const Icon(
                                         Icons.apartment,
-                                        color: Colors.grey,
+                                        color: AppTheme.accent,
                                       ),
                                     )
                                   : Image.network(
                                       facility.primaryImageUrl!,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => Container(
-                                        color: Colors.grey.shade100,
+                                        color: AppTheme.secondaryBackground,
                                         child: const Icon(
                                           Icons.apartment,
-                                          color: Colors.grey,
+                                          color: AppTheme.accent,
                                         ),
                                       ),
                                     ),
@@ -99,6 +100,8 @@ class FacilityListPage extends ConsumerWidget {
                                     Expanded(
                                       child: Text(
                                         facility.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w800,
@@ -115,8 +118,8 @@ class FacilityListPage extends ConsumerWidget {
                                 Text(
                                   '${facility.facilityTypeLabel} • ${facility.location}',
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade600,
+                                    fontSize: 12.5,
+                                    color: AppTheme.textSecondary,
                                   ),
                                 ),
                                 Text(
@@ -124,8 +127,8 @@ class FacilityListPage extends ConsumerWidget {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                    color: AppTheme.textMuted,
                                   ),
                                 ),
                                 if (!facility.isActive)

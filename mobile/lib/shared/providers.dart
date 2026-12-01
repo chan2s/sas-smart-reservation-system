@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/network/api_client.dart';
+import '../core/network/connectivity_service.dart';
 import '../core/storage/token_store.dart';
 import '../features/admin/data/admin_repository.dart';
 import '../features/auth/data/auth_repository.dart';
+import '../features/auth/presentation/auth_controller.dart';
 import '../features/catalog/data/catalog_repository.dart';
 import '../features/notifications/data/notification_repository.dart';
 import '../features/offline/data/app_database.dart';
@@ -14,9 +16,19 @@ import '../features/reservations/data/reservation_repository.dart';
 import 'models/dashboard.dart';
 import 'models/equipment.dart';
 import 'models/facility.dart';
+import 'models/notification.dart';
 import 'models/reservation.dart';
 
 final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore());
+
+final connectivityServiceProvider = Provider<ConnectivityService>(
+  (ref) => PlatformConnectivityService(),
+);
+
+/// Bumped after a successful synchronization. Providers that are currently on
+/// screen watch this and refresh; providers that are not mounted are left
+/// alone (invalidating them directly would mount and fetch them).
+final syncRevisionProvider = StateProvider<int>((ref) => 0);
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient(tokenStore: ref.watch(tokenStoreProvider));
@@ -51,15 +63,24 @@ final publicRepositoryProvider = Provider<PublicRepository>(
 );
 
 final reservationRepositoryProvider = Provider<ReservationRepository>(
-  (ref) => ReservationRepository(ref.watch(apiClientProvider)),
+  (ref) => ReservationRepository(
+    ref.watch(apiClientProvider),
+    cache: ref.watch(cacheRepositoryProvider),
+  ),
 );
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(
-  (ref) => CatalogRepository(ref.watch(apiClientProvider)),
+  (ref) => CatalogRepository(
+    ref.watch(apiClientProvider),
+    cache: ref.watch(cacheRepositoryProvider),
+  ),
 );
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
-  (ref) => NotificationRepository(ref.watch(apiClientProvider)),
+  (ref) => NotificationRepository(
+    ref.watch(apiClientProvider),
+    cache: ref.watch(cacheRepositoryProvider),
+  ),
 );
 
 final adminRepositoryProvider = Provider<AdminRepository>(
@@ -68,22 +89,22 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 
 // --- Read providers --------------------------------------------------------
 
-final facilitiesProvider = FutureProvider.autoDispose<List<Facility>>(
-  (ref) => ref.watch(catalogRepositoryProvider).facilities(),
+// Offline-first read providers: the cached value is emitted first, then the
+// refreshed server value. Screens keep using the same AsyncValue API.
+final facilitiesProvider = StreamProvider.autoDispose<List<Facility>>(
+  (ref) => ref.watch(catalogRepositoryProvider).watchFacilities(),
 );
 
-final facilityProvider = FutureProvider.autoDispose.family<Facility, int>(
-  (ref, id) => ref.watch(catalogRepositoryProvider).facility(id),
+final facilityProvider = StreamProvider.autoDispose.family<Facility, int>(
+  (ref, id) => ref.watch(catalogRepositoryProvider).watchFacility(id),
 );
 
-final equipmentListProvider = FutureProvider.autoDispose<List<Equipment>>((
-  ref,
-) {
-  return ref.watch(catalogRepositoryProvider).equipment();
-});
+final equipmentListProvider = StreamProvider.autoDispose<List<Equipment>>(
+  (ref) => ref.watch(catalogRepositoryProvider).watchEquipment(),
+);
 
-final equipmentProvider = FutureProvider.autoDispose.family<Equipment, int>(
-  (ref, id) => ref.watch(catalogRepositoryProvider).equipmentItem(id),
+final equipmentProvider = StreamProvider.autoDispose.family<Equipment, int>(
+  (ref, id) => ref.watch(catalogRepositoryProvider).watchEquipmentItem(id),
 );
 
 final equipmentCategoriesProvider =
@@ -119,26 +140,39 @@ class ResourceQuery {
   int get hashCode => Object.hash(facilityId, date, start, end, publicFlow);
 }
 
-final facilityResourcesProvider = FutureProvider.autoDispose
+final facilityResourcesProvider = StreamProvider.autoDispose
     .family<List<FacilityResource>, ResourceQuery>((ref, query) {
       if (query.publicFlow) {
-        return ref
-            .watch(publicRepositoryProvider)
-            .facilityResources(
-              query.facilityId,
-              date: query.date,
-              start: query.start,
-              end: query.end,
-            );
+        return Stream.fromFuture(
+          ref
+              .watch(publicRepositoryProvider)
+              .facilityResources(
+                query.facilityId,
+                date: query.date,
+                start: query.start,
+                end: query.end,
+              ),
+        );
       }
-      return ref
-          .watch(reservationRepositoryProvider)
-          .facilityResources(
+      final user = ref.watch(authControllerProvider).valueOrNull;
+      final repository = ref.watch(reservationRepositoryProvider);
+      if (user == null) {
+        return Stream.fromFuture(
+          repository.facilityResources(
             query.facilityId,
             date: query.date,
             start: query.start,
             end: query.end,
-          );
+          ),
+        );
+      }
+      return repository.watchFacilityResources(
+        ownerId: user.id,
+        facilityId: query.facilityId,
+        date: query.date,
+        start: query.start,
+        end: query.end,
+      );
     });
 
 class ReservationQuery {
@@ -174,8 +208,9 @@ class ReservationQuery {
 }
 
 final reservationsProvider = FutureProvider.autoDispose
-    .family<ReservationPage, ReservationQuery>(
-      (ref, query) => ref
+    .family<ReservationPage, ReservationQuery>((ref, query) {
+      ref.watch(syncRevisionProvider);
+      return ref
           .watch(reservationRepositoryProvider)
           .list(
             status: query.status,
@@ -184,8 +219,8 @@ final reservationsProvider = FutureProvider.autoDispose
             from: query.from,
             to: query.to,
             page: query.page,
-          ),
-    );
+          );
+    });
 
 final reservationDetailProvider = FutureProvider.autoDispose
     .family<Reservation, int>(
@@ -196,13 +231,20 @@ final reservationCountsProvider = FutureProvider.autoDispose<Map<String, int>>(
   (ref) => ref.watch(reservationRepositoryProvider).counts(),
 );
 
-final dashboardProvider = FutureProvider.autoDispose<DashboardSummary>(
-  (ref) => ref.watch(catalogRepositoryProvider).summary(),
-);
+final dashboardProvider = StreamProvider.autoDispose<DashboardSummary>((ref) {
+  ref.watch(syncRevisionProvider);
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  if (user == null) return const Stream<DashboardSummary>.empty();
+  return ref.watch(catalogRepositoryProvider).watchSummary(user.id);
+});
 
-final notificationsProvider = FutureProvider.autoDispose(
-  (ref) => ref.watch(notificationRepositoryProvider).list(),
-);
+final notificationsProvider = StreamProvider.autoDispose<NotificationPage>((
+  ref,
+) {
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  if (user == null) return const Stream<NotificationPage>.empty();
+  return ref.watch(notificationRepositoryProvider).watch(user.id);
+});
 
 final defaultInternalOrganizationsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(publicRepositoryProvider).internalOrganizations(),

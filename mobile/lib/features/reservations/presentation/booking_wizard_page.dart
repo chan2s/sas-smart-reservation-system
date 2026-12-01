@@ -55,6 +55,14 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
   Reservation? _created;
   bool _queued = false;
 
+  /// Set when the last availability check failed because the server could not
+  /// be reached (as opposed to a validation or conflict rejection).
+  bool _networkUnavailable = false;
+
+  /// Only authenticated staff/requester bookings may be queued. Public
+  /// submissions always require the server and are never stored as drafts.
+  bool get _canQueueOffline => !widget.publicFlow && _networkUnavailable;
+
   List<PublicOrganization> _orgResults = const [];
   bool _searchingOrg = false;
   String? _orgError;
@@ -417,7 +425,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     if (step == 'Schedule') {
       if (!_validateScheduleStep()) return;
       final ok = await _checkAvailability(showDialogOnConflict: true);
-      if (!ok) return;
+      if (!ok && !_canQueueOffline) return;
       setState(() => _step++);
       await _loadBookedDates();
       return;
@@ -425,7 +433,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     if (step == 'Details') {
       if (!_validateDetailsStep()) return;
       final ok = await _checkAvailability(showDialogOnConflict: true);
-      if (!ok) return;
+      if (!ok && !_canQueueOffline) return;
       setState(() => _step++);
       return;
     }
@@ -467,7 +475,10 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                 .read(reservationRepositoryProvider)
                 .checkAvailability(payload);
       if (!mounted) return false;
-      setState(() => _availability = check);
+      setState(() {
+        _availability = check;
+        _networkUnavailable = false;
+      });
       if (!check.ok) {
         if (showDialogOnConflict) await _showConflict(check);
         return false;
@@ -477,10 +488,24 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
       if (!mounted) return false;
       if (error.isConflict && error.data != null) {
         final report = AvailabilityCheck.fromConflict(error.data!);
-        setState(() => _availability = report);
+        setState(() {
+          _availability = report;
+          _networkUnavailable = false;
+        });
         if (showDialogOnConflict) await _showConflict(report);
       } else {
-        showInfoSnack(context, error.message, error: true);
+        setState(() {
+          _networkUnavailable = error.isNetwork || error.status >= 500;
+        });
+        if (_canQueueOffline) {
+          showInfoSnack(
+            context,
+            'You are offline. This request will be saved on this device and '
+            'availability will be rechecked by the server when it syncs.',
+          );
+        } else {
+          showInfoSnack(context, error.message, error: true);
+        }
       }
       return false;
     } catch (error) {
@@ -661,10 +686,12 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
 
   Future<void> _submit() async {
     if (!_validateDetailsStep()) return;
-    final ok = await _checkAvailability(showDialogOnConflict: true);
-    if (!ok) {
-      setState(() => _step = _steps.indexOf('Schedule'));
-      return;
+    if (!_networkUnavailable) {
+      final ok = await _checkAvailability(showDialogOnConflict: true);
+      if (!ok && !_canQueueOffline) {
+        setState(() => _step = _steps.indexOf('Schedule'));
+        return;
+      }
     }
     setState(() => _submitting = true);
     try {
@@ -685,6 +712,11 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         return;
       }
 
+      if (_canQueueOffline) {
+        await _queueOffline();
+        return;
+      }
+
       final payload = _draft.toCreatePayload();
       try {
         final created = await ref
@@ -700,22 +732,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
       } on ApiException catch (error) {
         final offline = error.isNetwork || error.status >= 500;
         if (!offline) rethrow;
-        if (_approvalLetter != null) {
-          throw ApiException(
-            status: 0,
-            message:
-                'The approval letter cannot be queued offline. Reconnect and '
-                'submit again, or remove the attachment.',
-          );
-        }
-        await ref
-            .read(syncControllerProvider.notifier)
-            .queueReservation(_draft.toCreatePayload(offlineQueued: true));
-        if (!mounted) return;
-        setState(() {
-          _queued = true;
-          _submitting = false;
-        });
+        await _queueOffline();
       }
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -732,6 +749,26 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _queueOffline() async {
+    if (_approvalLetter != null) {
+      throw ApiException(
+        status: 0,
+        message:
+            'The approval letter cannot be queued offline. Reconnect and '
+            'submit again, or remove the attachment.',
+      );
+    }
+    await ref
+        .read(syncControllerProvider.notifier)
+        .queueReservation(_draft.toCreatePayload(offlineQueued: true));
+    if (!mounted) return;
+    ref.invalidate(reservationsProvider);
+    setState(() {
+      _queued = true;
+      _submitting = false;
+    });
   }
 
   @override
@@ -837,7 +874,9 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                               )
                             : Text(
                                 _currentStep == 'Review'
-                                    ? 'Submit reservation'
+                                    ? (_canQueueOffline
+                                          ? 'Save on this device'
+                                          : 'Submit reservation')
                                     : 'Continue',
                               ),
                       ),
@@ -1879,6 +1918,16 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_canQueueOffline) ...[
+          const OfflineBanner(
+            icon: Icons.cloud_off_rounded,
+            message:
+                'The server is unreachable. This request will be saved on this '
+                'device and submitted when the connection returns. It is not a '
+                'confirmed reservation until the server accepts it.',
+          ),
+          const SizedBox(height: 12),
+        ],
         SectionCard(
           title: 'Requester',
           trailing: TextButton(

@@ -5,17 +5,78 @@ import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:collection/collection.dart';
+
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../shared/models/availability.dart';
 import '../../../shared/models/dashboard.dart';
 import '../../../shared/models/facility.dart';
 import '../../../shared/models/json.dart';
 import '../../../shared/models/reservation.dart';
+import '../../offline/data/cache_repository.dart';
 
 class ReservationRepository {
-  ReservationRepository(this.client);
+  ReservationRepository(this.client, {this.cache});
 
   final ApiClient client;
+  final CacheRepository? cache;
+
+  Map<String, dynamic> _listQuery({
+    String? status,
+    String? requesterType,
+    String? organization,
+    String? date,
+    String? from,
+    String? to,
+    int? facility,
+    String? search,
+    int page = 1,
+    String? ordering,
+  }) => {
+    'page': page,
+    if (status != null && status.isNotEmpty) 'status': status,
+    if (requesterType != null && requesterType.isNotEmpty)
+      'requester_type': requesterType,
+    if (organization != null && organization.isNotEmpty)
+      'organization': organization,
+    if (date != null && date.isNotEmpty) 'date': date,
+    if (from != null && from.isNotEmpty) 'from': from,
+    if (to != null && to.isNotEmpty) 'to': to,
+    if (facility != null) 'facility': facility,
+    if (search != null && search.isNotEmpty) 'search': search,
+    if (ordering != null && ordering.isNotEmpty) 'ordering': ordering,
+  };
+
+  Future<Map<String, dynamic>> _listJson({
+    String? status,
+    String? requesterType,
+    String? organization,
+    String? date,
+    String? from,
+    String? to,
+    int? facility,
+    String? search,
+    int page = 1,
+    String? ordering,
+  }) async {
+    final data = await client.get<dynamic>(
+      '/reservations/',
+      query: _listQuery(
+        status: status,
+        requesterType: requesterType,
+        organization: organization,
+        date: date,
+        from: from,
+        to: to,
+        facility: facility,
+        search: search,
+        page: page,
+        ordering: ordering,
+      ),
+    );
+    return jsonMap(data);
+  }
 
   Future<ReservationPage> list({
     String? status,
@@ -28,24 +89,74 @@ class ReservationRepository {
     String? search,
     int page = 1,
     String? ordering,
-  }) => client.get<ReservationPage>(
-    '/reservations/',
-    query: {
-      'page': page,
-      if (status != null && status.isNotEmpty) 'status': status,
-      if (requesterType != null && requesterType.isNotEmpty)
-        'requester_type': requesterType,
-      if (organization != null && organization.isNotEmpty)
-        'organization': organization,
-      if (date != null && date.isNotEmpty) 'date': date,
-      if (from != null && from.isNotEmpty) 'from': from,
-      if (to != null && to.isNotEmpty) 'to': to,
-      if (facility != null) 'facility': facility,
-      if (search != null && search.isNotEmpty) 'search': search,
-      if (ordering != null && ordering.isNotEmpty) 'ordering': ordering,
-    },
-    parse: (data) => ReservationPage.fromJson(jsonMap(data)),
+  }) async => ReservationPage.fromJson(
+    await _listJson(
+      status: status,
+      requesterType: requesterType,
+      organization: organization,
+      date: date,
+      from: from,
+      to: to,
+      facility: facility,
+      search: search,
+      page: page,
+      ordering: ordering,
+    ),
   );
+
+  /// Cache-first list used by the reservation screens.
+  ///
+  /// A cached page is returned as soon as the network request fails with a
+  /// transport/5xx error. Validation and authorization failures are surfaced
+  /// instead of being hidden by stale data.
+  Future<CachedData<ReservationPage>> listCached({
+    required int ownerId,
+    String? status,
+    String? requesterType,
+    String? search,
+    String? from,
+    String? to,
+    int page = 1,
+  }) async {
+    final key =
+        'reservations:$page:${status ?? ''}:${requesterType ?? ''}:'
+        '${search ?? ''}:${from ?? ''}:${to ?? ''}';
+    final store = cache;
+    if (store == null) {
+      return CachedData(
+        value: await list(
+          status: status,
+          requesterType: requesterType,
+          search: search,
+          from: from,
+          to: to,
+          page: page,
+        ),
+      );
+    }
+    try {
+      final map = await _listJson(
+        status: status,
+        requesterType: requesterType,
+        search: search,
+        from: from,
+        to: to,
+        page: page,
+      );
+      await store.put(ownerId, key, map);
+      await store.putReservations(ownerId, _rows(map['results']));
+      return CachedData(value: ReservationPage.fromJson(map));
+    } on ApiException catch (error) {
+      if (!error.isNetwork && error.status < 500) rethrow;
+      final cached = await store.get(ownerId, key);
+      if (cached == null) rethrow;
+      return CachedData(
+        value: ReservationPage.fromJson(jsonMap(cached.data)),
+        fetchedAt: cached.fetchedAt,
+        fromCache: true,
+      );
+    }
+  }
 
   Future<Map<String, int>> counts() => client.get<Map<String, int>>(
     '/reservations/counts/',
@@ -56,10 +167,55 @@ class ReservationRepository {
     },
   );
 
-  Future<Reservation> detail(int id) => client.get<Reservation>(
-    '/reservations/$id/',
-    parse: (data) => Reservation.fromJson(jsonMap(data)),
-  );
+  Future<Reservation> detail(int id) async =>
+      Reservation.fromJson(await _detailJson(id));
+
+  Future<Map<String, dynamic>> _detailJson(int id) async {
+    final data = await client.get<dynamic>('/reservations/$id/');
+    return jsonMap(data);
+  }
+
+  /// Cache-first detail used by the reservation screen. The full authorized
+  /// response is stored, so resources, fees and timeline stay readable offline.
+  Future<CachedData<Reservation>> detailCached({
+    required int ownerId,
+    required int id,
+  }) async {
+    final key = 'reservation:$id';
+    final store = cache;
+    if (store == null) {
+      return CachedData(value: await detail(id));
+    }
+    try {
+      final map = await _detailJson(id);
+      await store.put(ownerId, key, map);
+      await store.putReservations(ownerId, [map]);
+      return CachedData(value: Reservation.fromJson(map));
+    } on ApiException catch (error) {
+      if (!error.isNetwork && error.status < 500) rethrow;
+      final cached = await store.get(ownerId, key);
+      if (cached != null) {
+        return CachedData(
+          value: Reservation.fromJson(jsonMap(cached.data)),
+          fetchedAt: cached.fetchedAt,
+          fromCache: true,
+        );
+      }
+      // The reservation may only have been seen in a cached list page.
+      final fromList = await store.reservation(ownerId, id);
+      if (fromList != null) {
+        return CachedData(
+          value: Reservation.fromJson(jsonMap(fromList.data)),
+          fetchedAt: fromList.fetchedAt,
+          fromCache: true,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  List<Map<String, dynamic>> _rows(dynamic results) =>
+      jsonList(results).map(jsonMap).toList();
 
   Future<Reservation> createReservation(
     Map<String, dynamic> payload, {
@@ -226,17 +382,72 @@ class ReservationRepository {
     String? date,
     String? start,
     String? end,
-  }) => client.get<List<FacilityResource>>(
-    '/facilities/$facilityId/resources/',
-    query: {
-      if (date != null) 'date': date,
-      if (start != null) 'start': start,
-      if (end != null) 'end': end,
-    },
-    parse: (data) => jsonList(
-      jsonMap(data)['resources'],
-    ).map((item) => FacilityResource.fromJson(jsonMap(item))).toList(),
+  }) async => _facilityResources(
+    await _facilityResourcesJson(
+      facilityId,
+      date: date,
+      start: start,
+      end: end,
+    ),
   );
+
+  Future<Map<String, dynamic>> _facilityResourcesJson(
+    int facilityId, {
+    String? date,
+    String? start,
+    String? end,
+  }) async {
+    final data = await client.get<dynamic>(
+      '/facilities/$facilityId/resources/',
+      query: {
+        if (date != null) 'date': date,
+        if (start != null) 'start': start,
+        if (end != null) 'end': end,
+      },
+    );
+    return jsonMap(data);
+  }
+
+  List<FacilityResource> _facilityResources(dynamic data) => jsonList(
+    jsonMap(data)['resources'],
+  ).map((item) => FacilityResource.fromJson(jsonMap(item))).toList();
+
+  /// Cache-first facility resources for the booking wizard. The response is
+  /// per facility and time window; the last authorized one is shown offline.
+  Stream<List<FacilityResource>> watchFacilityResources({
+    required int ownerId,
+    required int facilityId,
+    String? date,
+    String? start,
+    String? end,
+  }) async* {
+    final key = 'facility-resources:$facilityId:$date:$start:$end';
+    final store = cache;
+    final cached = await store?.get(ownerId, key);
+    List<FacilityResource>? fromCache;
+    if (cached != null) {
+      fromCache = _facilityResources(cached.data);
+      if (fromCache.isNotEmpty) yield fromCache;
+    }
+    try {
+      final map = await _facilityResourcesJson(
+        facilityId,
+        date: date,
+        start: start,
+        end: end,
+      );
+      await store?.put(ownerId, key, map);
+      final fresh = _facilityResources(map);
+      if (cached == null ||
+          !const DeepCollectionEquality().equals(cached.data, map)) {
+        yield fresh;
+      }
+    } on ApiException catch (error) {
+      if (fromCache == null || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
 
   /// Downloads an authenticated PDF/DOCX into temporary storage.
   Future<File> downloadDocument(

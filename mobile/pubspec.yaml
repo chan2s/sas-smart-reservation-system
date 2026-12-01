@@ -31,6 +31,7 @@ dependencies:
 
   intl: any
   collection: ^1.19.0
+  workmanager: 0.10.10
 
 dev_dependencies:
   flutter_test:

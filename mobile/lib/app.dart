@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/notifications/presentation/unread_controller.dart';
 import 'features/offline/domain/sync_controller.dart';
+import 'features/offline/presentation/offline_status_bar.dart';
 
 class GsoReserveApp extends ConsumerStatefulWidget {
   const GsoReserveApp({super.key});
@@ -46,6 +47,19 @@ class _GsoReserveAppState extends ConsumerState<GsoReserveApp>
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,
+      builder: (context, child) => Column(
+        children: [
+          const OfflineStatusBar(),
+          Expanded(
+            // The status bar above owns the top inset.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

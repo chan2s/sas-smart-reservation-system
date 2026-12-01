@@ -1,22 +1,267 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../shared/models/admin.dart';
 import '../../../shared/models/dashboard.dart';
 import '../../../shared/models/equipment.dart';
 import '../../../shared/models/facility.dart';
 import '../../../shared/models/json.dart';
 import '../../../shared/models/organization.dart';
+import '../../offline/data/cache_repository.dart';
 
 class CatalogRepository {
-  CatalogRepository(this.client);
+  CatalogRepository(this.client, {this.cache});
 
   final ApiClient client;
+  final CacheRepository? cache;
+
+  static const _summaryKey = 'dashboard:summary';
+
+  // --- Offline-first reads --------------------------------------------------
+  //
+  // Each stream emits the local cache first (so a screen paints immediately),
+  // then the fresh server value once it has been written. Network/5xx
+  // failures keep the cached emission; authorization failures are surfaced so
+  // an expired session is never hidden behind stale data.
+
+  Stream<List<Facility>> watchFacilities({
+    bool includeInactive = false,
+  }) async* {
+    final cached = await cache?.facilities();
+    final cachedRows = cached == null
+        ? const <Map<String, dynamic>>[]
+        : _rows(cached.data);
+    if (cachedRows.isNotEmpty) {
+      yield _facilities(cachedRows, includeInactive: includeInactive);
+    }
+    try {
+      final rows = await _fetchFacilityRows(includeInactive: includeInactive);
+      await cache?.putFacilities(rows);
+      if (!const DeepCollectionEquality().equals(cachedRows, rows)) {
+        yield _facilities(rows, includeInactive: includeInactive);
+      }
+    } on ApiException catch (error) {
+      if (cachedRows.isEmpty || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Stream<Facility> watchFacility(int id) async* {
+    final cached = await cache?.facility(id);
+    Facility? fromCache;
+    if (cached != null) {
+      fromCache = Facility.fromJson(jsonMap(cached.data));
+      yield fromCache;
+    }
+    try {
+      final row = await _fetchFacilityRow(id);
+      await cache?.putFacility(row);
+      final fresh = Facility.fromJson(row);
+      if (fromCache == null ||
+          !const DeepCollectionEquality().equals(jsonMap(cached?.data), row)) {
+        yield fresh;
+      }
+    } on ApiException catch (error) {
+      if (fromCache == null || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Stream<List<Equipment>> watchEquipment() async* {
+    final cached = await cache?.equipment();
+    final cachedRows = cached == null
+        ? const <Map<String, dynamic>>[]
+        : _rows(cached.data);
+    if (cachedRows.isNotEmpty) {
+      yield cachedRows.map((row) => Equipment.fromJson(row)).toList();
+    }
+    try {
+      final rows = await _fetchEquipmentRows();
+      await cache?.putEquipment(rows);
+      if (!const DeepCollectionEquality().equals(cachedRows, rows)) {
+        yield rows.map((row) => Equipment.fromJson(row)).toList();
+      }
+    } on ApiException catch (error) {
+      if (cachedRows.isEmpty || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Stream<Equipment> watchEquipmentItem(int id) async* {
+    final cached = await cache?.equipmentItem(id);
+    Equipment? fromCache;
+    if (cached != null) {
+      fromCache = Equipment.fromJson(jsonMap(cached.data));
+      yield fromCache;
+    }
+    try {
+      final row = await _fetchEquipmentItemRow(id);
+      await cache?.putEquipmentItem(row);
+      if (fromCache == null ||
+          !const DeepCollectionEquality().equals(jsonMap(cached?.data), row)) {
+        yield Equipment.fromJson(row);
+      }
+    } on ApiException catch (error) {
+      if (fromCache == null || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Stream<DashboardSummary> watchSummary(int ownerId) async* {
+    final cached = await cache?.get(ownerId, _summaryKey);
+    DashboardSummary? fromCache;
+    if (cached != null) {
+      fromCache = DashboardSummary.fromJson(jsonMap(cached.data));
+      yield fromCache;
+    }
+    try {
+      final data = await client.get<dynamic>('/analytics/summary/');
+      final map = jsonMap(data);
+      await cache?.put(ownerId, _summaryKey, map);
+      if (fromCache == null ||
+          !const DeepCollectionEquality().equals(jsonMap(cached?.data), map)) {
+        yield DashboardSummary.fromJson(map);
+      }
+    } on ApiException catch (error) {
+      if (fromCache == null || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Stream<Paged<Organization>> watchOrganizations({
+    required int ownerId,
+    String? status,
+    String? type,
+    String? search,
+    String? isActive,
+    int page = 1,
+  }) async* {
+    final key =
+        'organizations:$page:${status ?? ''}:${type ?? ''}:'
+        '${search ?? ''}:${isActive ?? ''}';
+    final cached = await cache?.get(ownerId, key);
+    Paged<Organization>? fromCache;
+    if (cached != null) {
+      fromCache = _organizationsPage(cached.data);
+      if (fromCache != null) yield fromCache;
+    }
+    try {
+      final data = await client.get<dynamic>(
+        '/auth/organizations/',
+        query: {
+          if (status != null && status.isNotEmpty) 'status': status,
+          if (type != null && type.isNotEmpty) 'type': type,
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (isActive != null && isActive.isNotEmpty) 'is_active': isActive,
+          'page': page,
+        },
+      );
+      await cache?.put(ownerId, key, data);
+      final rows = _rows(data);
+      await cache?.putOrganizations(ownerId, rows);
+      final fresh = _organizationsPage(data);
+      if (fresh != null &&
+          (fromCache == null ||
+              !const DeepCollectionEquality().equals(cached?.data, data))) {
+        yield fresh;
+      }
+    } on ApiException catch (error) {
+      if (fromCache == null || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Stream<Organization> watchOrganization(int ownerId, int id) async* {
+    final cached = await cache?.organization(ownerId, id);
+    Organization? fromCache;
+    if (cached != null) {
+      fromCache = Organization.fromJson(jsonMap(cached.data));
+      yield fromCache;
+    }
+    try {
+      final data = await client.get<dynamic>('/auth/organizations/$id/');
+      final map = jsonMap(data);
+      await cache?.putOrganizations(ownerId, [map]);
+      if (fromCache == null ||
+          !const DeepCollectionEquality().equals(jsonMap(cached?.data), map)) {
+        yield Organization.fromJson(map);
+      }
+    } on ApiException catch (error) {
+      if (fromCache == null || (!error.isNetwork && error.status < 500)) {
+        rethrow;
+      }
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchFacilityRows({
+    bool includeInactive = false,
+  }) async {
+    final data = await client.get<dynamic>(
+      '/facilities/',
+      query: {if (includeInactive) 'include_inactive': 'true'},
+    );
+    return _rows(data);
+  }
+
+  Future<Map<String, dynamic>> _fetchFacilityRow(int id) async {
+    final data = await client.get<dynamic>('/facilities/$id/');
+    return jsonMap(data);
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchEquipmentRows() async {
+    final data = await client.get<dynamic>('/equipment/');
+    return _rows(data);
+  }
+
+  Future<Map<String, dynamic>> _fetchEquipmentItemRow(int id) async {
+    final data = await client.get<dynamic>('/equipment/$id/');
+    return jsonMap(data);
+  }
+
+  List<Map<String, dynamic>> _rows(dynamic data) =>
+      jsonList(data).map(jsonMap).toList();
+
+  List<Facility> _facilities(
+    List<Map<String, dynamic>> rows, {
+    required bool includeInactive,
+  }) {
+    final facilities = rows
+        .map((row) => Facility.fromJson(row))
+        .where((facility) => includeInactive || facility.isActive)
+        .toList();
+    facilities.sort(
+      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+    return facilities;
+  }
+
+  Paged<Organization>? _organizationsPage(dynamic data) {
+    final map = jsonMap(data);
+    if (map['results'] != null || map['count'] != null) {
+      return Paged<Organization>.fromJson(map, Organization.fromJson);
+    }
+    final list = jsonList(data);
+    if (list.isEmpty && data is! List) return null;
+    return Paged<Organization>(
+      count: list.length,
+      results: list
+          .map((item) => Organization.fromJson(jsonMap(item)))
+          .toList(),
+    );
+  }
 
   Future<List<Facility>> facilities({bool includeInactive = false}) =>
       client.get<List<Facility>>(

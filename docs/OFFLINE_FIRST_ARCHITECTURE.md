@@ -1,12 +1,19 @@
 # GSO RESERVE — Offline-First Architecture
 
-This document is the authoritative reference for the offline-first layer added
+This document is the authoritative reference for the offline-first layers added
 around the existing GSO RESERVE application. It describes **what is actually
 implemented**, where it lives, and which behaviours are deliberately not
 supported.
 
 Django remains the single source of truth. Offline support is a read cache plus
 a small, explicit write queue — never a second backend.
+
+**Client coverage**
+
+- **Part A — Web frontend** (sections 1–8): React + TanStack Query + IndexedDB.
+- **Part B — Flutter mobile client** (section 9): Riverpod + Drift/SQLite +
+  `connectivity_plus` + Dio. Section 9 is self-contained; mobile work does not
+  depend on the web implementation and does not change any API contract.
 
 ---
 
@@ -529,3 +536,329 @@ the owner mismatch in `AuthProvider` clears it before rendering.
 | Item `FAILED` | Django rejected it (validation/conflict/permission). Read `lastError`, resolve or discard. |
 | Operation sync retries forever | Transport/5xx failures are retried by design; 4xx failures become `FAILED`. |
 | Old data appears | Snapshot retention is 7 days; check `savedAt` in `queryCache` and the banner's backup time. |
+
+---
+
+# Part B — Flutter mobile client (offline-first)
+
+This section documents the implementation in `mobile/`. It is independent of
+the web/PWA layer above. The Django API (including `client_request_id` and
+`offline_queued`) is reused unchanged; no endpoint or field was invented.
+
+## 9.1 Architecture overview
+
+```
+Widgets / screens
+      │  watch AsyncValue (same API as before)
+      ▼
+Riverpod providers (lib/shared/providers.dart, feature-level providers)
+      │  local-first StreamProvider / FutureProvider
+      ▼
+Repositories (Catalog, Reservation, Notification, Auth)
+      │   cache-first, then network, then write-through
+      ├──────────────► Dio ApiClient ──► Django REST API ──► PostgreSQL
+      ▼
+CacheRepository / QueueRepository
+      │
+      ▼
+Drift (SQLite, background isolate)  ◄── SyncController ◄── connectivity +
+                                           │                resume + timer +
+                                           └── /health/ probe   manual
+```
+
+Key decisions:
+
+- **Entity cache plus query snapshots.** Facilities, equipment and the signed-in
+  account's reservations are stored as typed rows keyed by server ID. Filtered,
+  paginated or composite responses (reservation lists, dashboard summary,
+  notifications, organization pages) are stored as JSON snapshots under an
+  owner-scoped key.
+- **Cache first, refresh second.** Read providers are streams that emit the
+  cached value immediately and then emit the fresh server value. A screen never
+  waits for the network before it can paint saved data.
+- **Only one queueable write.** Authenticated reservation creation is the only
+  operation stored for later. Everything else stays server-only.
+- **No optimistic confirmation.** A queued draft is labelled "NOT SUBMITTED" and
+  can never be shown as approved, paid, checked in, or holding a slot.
+
+## 9.2 Local database schema (Drift, schema version 2)
+
+File: `mobile/lib/features/offline/data/app_database.dart` (generated code:
+`app_database.g.dart`). The database uses `NativeDatabase.createInBackground`,
+so writes never block the UI isolate.
+
+| Table | Primary key | Purpose |
+|---|---|---|
+| `cached_facilities` | `id` (server ID) | Shared reference data. Index on `fetched_at`. |
+| `cached_equipment` | `id` | Shared reference data. Index on `fetched_at`. |
+| `cached_organizations` | `(owner_id, id)` | Staff-only organization data, scoped per account. Index on `(owner_id, fetched_at)`. |
+| `cached_reservations` | `(owner_id, id)` | Authorized reservation rows. Indexes on `(owner_id, status)` and `(owner_id, date)`. |
+| `cached_snapshots` | `(owner_id, cache_key)` | Filtered/paginated responses (reservation pages, dashboard, notifications, organization pages). |
+| `cached_profiles` | `owner_id` | Minimal profile used to restore the shell offline (never tokens). |
+| `pending_operations` | `id` (autoincrement) | Local drafts and their retry state. Unique index on `(owner_id, client_request_id)`; index on `(owner_id, status)`. |
+| `sync_log_entries` | `id` | Human-readable sync activity per account. |
+| `app_metadata` | `key` | Last successful sync / last error per account. |
+
+`pending_operations` stores: `owner_id`, `kind`, `payload` (JSON), `status`
+(`PENDING` / `SYNCING` / `SYNCED` / `FAILED`), `attempts`, `next_attempt_at`,
+`last_attempt_at`, `last_error`, `created_at`, `updated_at`.
+
+Migration: opening a v1 database runs `onUpgrade`: the four entity tables and
+the two retry columns are added, duplicate idempotency keys are removed (oldest
+kept), and the unique/index definitions are created. Existing snapshots,
+profiles, logs and queued rows are preserved. A migration test builds a real v1
+file in memory and asserts this.
+
+Nothing sensitive is stored: no passwords, access/refresh tokens, OTPs or
+verification sessions. Tokens remain only in Android Keystore-backed
+`flutter_secure_storage`.
+
+## 9.3 Repository responsibilities
+
+| Repository | Offline behaviour |
+|---|---|
+| `CatalogRepository` | `watchFacilities`, `watchFacility`, `watchEquipment`, `watchEquipmentItem`, `watchSummary`, `watchOrganizations`, `watchOrganization` emit cache first, then refresh and write through. Successful responses replace the shared reference cache. |
+| `ReservationRepository` | `listCached` and `detailCached` return the last authorized response when the network or server fails. Detail caching stores the full response, so items, fees and timeline remain readable offline. |
+| `NotificationRepository` | `watch` emits the cached notification page, then the server page. |
+| `AuthRepository` | Unchanged session handling, plus owner preparation and cached-profile recovery. Organization/account caches are cleared on account change. |
+| `CacheRepository` | Thin owner-scoped wrapper over Drift; JSON entities, snapshots, reservations, profiles and lifecycle clearing. |
+| `QueueRepository` | Enqueue (idempotent), claim, mark synced/failed, edit/discard drafts, requeue failures, recover interrupted rows, persist last sync/error. |
+| `SyncController` | Single writer for the queue; connectivity + `/health/` probe + resume + timer triggers; backoff; state exposed through Riverpod. |
+
+Screens no longer combine Dio and Drift themselves. Reservation screens call the
+repository's cached methods; the other list/detail screens keep watching the
+existing providers, whose implementations became cache-first streams.
+
+## 9.4 Offline CRUD behaviour
+
+**READ**
+
+1. Read the owner-scoped cache and emit it immediately.
+2. Fetch the same data from Django.
+3. Write the successful response to SQLite.
+4. Emit the refreshed value (only if it differs, to avoid needless rebuilds).
+5. On a transport/5xx failure, keep showing the cached value. On a 401/403/4xx,
+   surface the error (an expired session is never hidden by stale data).
+
+**CREATE**
+
+- The booking wizard offers "Save on this device" when an availability check
+  fails because the server is unreachable (never for the public flow).
+- A UUID is generated (`uuid`) when the payload has none. It is sent as
+  `client_request_id` and reused for every retry.
+- `offline_queued: true` is sent so the backend never applies the administrator
+  auto-approval shortcut to a submission captured without a live availability
+  check.
+- Queued rows are drafts, not reservations. The UI says so explicitly.
+
+**UPDATE**
+
+- Only local drafts can be edited (event name, purpose, description, notes). The
+  edit writes to `pending_operations.payload` and resets the retry state; the
+  idempotency key is preserved.
+- Server-owned reservations are edited through their existing endpoints and
+  authorization rules; edits are never queued.
+
+**DELETE**
+
+- A local draft can be discarded after confirmation. Its queue row is removed.
+- A server-owned reservation is never deleted or cancelled offline. The existing
+  cancel/approval endpoints remain authoritative.
+
+**Never queued:** public submissions, approvals/rejections, edits to
+server-owned reservations, check-ins/check-outs, payments, and any action that
+requires real-time availability confirmation.
+
+## 9.5 Synchronization workflow
+
+Triggers:
+
+1. App startup after authentication (`_bootstrap`).
+2. `connectivity_plus` reports connectivity restored.
+3. App resumed from the background (`app.dart`, `didChangeAppLifecycleState`).
+4. Periodic retry timer scheduled from persisted `next_attempt_at`.
+5. Android WorkManager periodic task (15 minutes, network-constrained,
+   best-effort) while the app process is not running.
+6. Manual "Sync now" / "Retry drafts" on the offline screen.
+
+Flow (`SyncController._sync`):
+
+1. Load the account's queue.
+2. Verify internet connectivity, then probe `GET /health/`. Connectivity alone
+   is never treated as server availability.
+3. For each draft (oldest first): skip if its backoff has not elapsed, then
+   atomically claim it (`PENDING` → `SYNCING`). The claim prevents concurrent
+   triggers from sending the same row.
+4. POST `/reservations/` with the stored payload, the same `client_request_id`
+   and `offline_queued: true`.
+5. Mark `SYNCED` only after the backend returns the reservation.
+6. Persist the last successful sync time and clear the last error.
+7. Refresh on-screen providers through `syncRevisionProvider` (not by mounting
+   providers that are not displayed).
+8. Schedule the next retry from the earliest `next_attempt_at`.
+
+Duplicate prevention has three layers: a single in-flight future in the
+controller, the atomic database claim, and the backend's unique
+`client_request_id` (which returns the already-created reservation).
+
+### Background synchronization (Android)
+
+`lib/features/offline/background_sync.dart` registers a WorkManager periodic
+task (`gso-offline-sync`, 15-minute OS minimum) on Android. No native setup is
+needed with `workmanager` 0.10.x. The headless entry point:
+
+1. registers plugins with `DartPluginRegistrant.ensureInitialized()`;
+2. reads the access token from secure storage and the last owner/profile from
+   SQLite — it never guesses an account;
+3. exits successfully when there is no session or no queued draft;
+4. builds a background `ProviderContainer` with the cached profile seeding the
+   auth state, an always-connected connectivity stub (the `/health/` probe is
+   the real gate) and the same `SyncController`;
+5. returns `false` only on an unexpected failure, letting WorkManager retry.
+
+Registration happens after the first frame (`unawaited` in `main`) and never
+blocks startup. The in-app triggers remain primary; the OS job is a safety net
+for drafts that outlive the process. iOS background tasks are not configured
+because this client currently ships Android only.
+
+## 9.6 Retry and error handling
+
+| Failure | Stored state | Retried automatically? |
+|---|---|---|
+| No internet | `PENDING`, last error, no attempt consumed | Yes, on connectivity/health/resume/timer |
+| Server unreachable / timeout | `PENDING`, attempt incremented | Yes, with backoff |
+| HTTP 429 / 5xx | `PENDING`, attempt incremented | Yes, with backoff |
+| HTTP 400 / 409 / 422 validation or conflict | `FAILED`, server message kept | No; user reviews and can retry manually |
+| HTTP 401 | `PENDING` (session is re-established) | Yes, after the session is valid again |
+| HTTP 403 (authorization) | `FAILED`, message kept | No |
+| Process killed mid-request | `SYNCING` row reset to `PENDING` on next startup if older than 5 minutes | Yes |
+
+Backoff: 30 s, 60 s, 2 min, 4 min … capped at 1 hour (`retryDelayForAttempt`).
+Attempts and `next_attempt_at` are persisted, so an app restart continues the
+schedule. A permanent failure is never retried without the user's "Retry"
+action.
+
+Database errors during startup are swallowed only where a later trigger can
+recover; a failed read never fabricates data. Corrupt cached JSON is ignored and
+replaced by the next successful response.
+
+## 9.7 Conflict resolution
+
+The server is authoritative. An offline draft may be rejected because the slot
+was taken while the device was offline (`409`) or because validation rules
+changed (`400`). The draft stays on the device with the server error, and the
+user can edit, retry, or discard it. The client never force-resubmits a
+conflict, never merges fields automatically, and never marks a rejected draft
+as approved.
+
+## 9.8 Data security and account isolation
+
+- Every account-specific table has `owner_id` in its key. A query without the
+  current account's ID cannot return another account's rows.
+- On logout or session expiry, `clearOwner(ownerId)` deletes that account's
+  reservations, snapshots, organization cache, profile, drafts and sync log.
+  Shared facilities/equipment caches are intentionally kept.
+- On a different account signing in, the previous owner's data is cleared before
+  the new session is cached.
+- Only authenticated reservation creation can enter the queue; the sync engine
+  re-reads the current account and refuses to run without a session.
+- Cached data is SQLite (not encrypted). The cache contains only data the
+  signed-in account was already authorized to read, and is cleared on logout.
+  Tokens stay in secure storage; caches never contain them.
+
+## 9.9 UI indicators
+
+- A global bar (`OfflineStatusBar`) sits above the router content and shows:
+  offline, server unreachable, synchronizing, pending drafts, or drafts needing
+  attention. Tapping opens the sync screen. It is hidden when idle and online.
+- Reservation list/detail keep the existing "Saved on this device" banner with
+  the cache timestamp.
+- The offline screen shows internet, backend reachability, pending count,
+  failures, last successful sync, next retry, the draft list (each labelled
+  **NOT SUBMITTED**), and the sync activity log.
+- Draft actions: Edit, Discard, Sync now, Retry failed.
+
+## 9.10 Installation and setup
+
+```bash
+cd mobile
+flutter pub get
+# Development on a physical Android phone (Django on the LAN):
+flutter run --dart-define=APP_ENV=development
+# Or select the API explicitly:
+flutter run --dart-define=API_BASE_URL=http://192.168.1.5:8000/api
+# Production:
+flutter build apk --release --dart-define=APP_ENV=production
+```
+
+Offline storage dependencies added for this layer: `drift`,
+`sqlite3_flutter_libs`, `path_provider`, `path`, `connectivity_plus`, `uuid`
+and `workmanager`. Development-only: `drift_dev`, `build_runner`.
+
+Regenerate Drift code after changing a table:
+
+```bash
+dart run build_runner build
+```
+
+No new environment variables are required. Existing `APP_ENV` /
+`API_BASE_URL` handling is unchanged.
+
+## 9.11 Testing
+
+```bash
+cd mobile
+dart format lib test
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+`test/unit/offline_sync_test.dart` covers:
+
+1. v2 database creation and typed cache writes.
+2. v1 → v2 migration with preserved snapshots and new retry columns.
+3. Cached entity retrieval and per-account reservation/queue isolation.
+4. Offline startup with pending drafts and no network requests.
+5. Cache-first facility reads while the backend is unreachable.
+6. Eligible offline reservation creation with a stable UUID and
+   `offline_queued: true`.
+7. Pending-draft recovery after the container/app is restarted.
+8. Successful synchronization and persisted last-sync time.
+9. Concurrent sync triggers sending one request.
+10. Retry after backend recovery with the same idempotency key.
+11. Permanent validation failure kept as `FAILED` and not retried
+    automatically.
+12. Account isolation for cached reservations and queued drafts.
+13. No draft is ever marked approved/confirmed.
+
+`test/unit/offline_queue_test.dart` retains the original cache/queue tests, and
+the auth/router widget tests still exercise the login, restore, refresh and
+session-expiry flows.
+
+Verification commands run for this change: `dart format lib test`,
+`flutter analyze`, `flutter test`, `flutter build apk --debug`. The WorkManager
+registration itself needs a real Android device/emulator to observe; unit tests
+do not exercise the OS scheduler.
+
+## 9.12 Known limitations
+
+1. **Background execution is best-effort.** Android WorkManager is registered
+   every 15 minutes (OS minimum) with a network constraint, but the system may
+   delay or batch it. The in-app triggers remain primary. iOS background tasks
+   are not configured. `workmanager_android` currently applies the Kotlin
+   Gradle Plugin, which Flutter warns about for a future release; the debug APK
+   builds successfully with the current toolchain.
+2. Offline availability is never computed locally. An offline draft may be
+   rejected when the server revalidates the slot.
+3. Approval-letter attachments cannot be queued offline (files are not copied
+   into SQLite); the wizard asks the user to reconnect or remove the attachment.
+4. Server-owned edits, approvals, check-ins, check-outs, payments and public
+   submissions remain online-only by design.
+5. Cached reads can be stale until the next successful refresh. The relative
+   timestamp is shown, and statuses/actions are always re-read from the server.
+6. The local database is not encrypted; logout clears account-specific data.
+7. Media images are only available offline if the image cache still holds them.
+8. The global status bar's layout was not visually inspected on a device in this
+   change; it is implemented as a thin strip above the router with the status
+   bar inset accounted for.

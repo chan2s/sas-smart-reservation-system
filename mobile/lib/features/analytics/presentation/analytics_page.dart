@@ -272,7 +272,7 @@ class _Metric extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFF0E6B4F),
+                color: Color(0xFF7651B5),
               ),
             ),
             Text(

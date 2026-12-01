@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_env.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../offline/domain/sync_controller.dart';
 import 'auth_controller.dart';
@@ -31,7 +32,7 @@ class ProfilePage extends ConsumerWidget {
                   children: [
                     CircleAvatar(
                       radius: 28,
-                      backgroundColor: const Color(0xFF0E6B4F),
+                      backgroundColor: AppTheme.brand,
                       child: Text(
                         user.displayName.isEmpty
                             ? 'U'

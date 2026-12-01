@@ -87,7 +87,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 52, color: Colors.grey.shade400),
+            Icon(icon, size: 50, color: AppTheme.accent),
             const SizedBox(height: 14),
             Text(
               title,
@@ -246,29 +246,29 @@ class StatusChip extends StatelessWidget {
   final String? label;
 
   static const _colors = <String, Color>{
-    'PENDING': Color(0xFFB7791F),
-    'APPROVED': Color(0xFF1B7F4B),
-    'ACTIVE': Color(0xFF1D6FB8),
-    'COMPLETED': Color(0xFF4B5B55),
-    'REJECTED': Color(0xFFB3261E),
-    'CANCELLED': Color(0xFF6B7280),
-    'EXPIRED': Color(0xFF9A5B13),
-    'NO_SHOW': Color(0xFFC2410C),
-    'AVAILABLE': Color(0xFF1B7F4B),
-    'PARTIAL': Color(0xFFB7791F),
-    'UNAVAILABLE': Color(0xFFB3261E),
-    'MAINTENANCE': Color(0xFFB7791F),
-    'OPEN': Color(0xFFB7791F),
-    'RESOLVED': Color(0xFF1B7F4B),
-    'DAMAGED': Color(0xFFB3261E),
+    'PENDING': AppTheme.warning,
+    'APPROVED': AppTheme.success,
+    'ACTIVE': AppTheme.information,
+    'COMPLETED': AppTheme.textSecondary,
+    'REJECTED': AppTheme.error,
+    'CANCELLED': AppTheme.textMuted,
+    'EXPIRED': AppTheme.warning,
+    'NO_SHOW': AppTheme.error,
+    'AVAILABLE': AppTheme.success,
+    'PARTIAL': AppTheme.warning,
+    'UNAVAILABLE': AppTheme.error,
+    'MAINTENANCE': AppTheme.warning,
+    'OPEN': AppTheme.warning,
+    'RESOLVED': AppTheme.success,
+    'DAMAGED': AppTheme.error,
   };
 
   @override
   Widget build(BuildContext context) {
-    final color = _colors[status] ?? AppTheme.brand;
+    final color = _colors[status] ?? AppTheme.brandDark;
     final text = label ?? _humanize(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -277,9 +277,8 @@ class StatusChip extends StatelessWidget {
         text,
         style: TextStyle(
           color: color,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.2,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

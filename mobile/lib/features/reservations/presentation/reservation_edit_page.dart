@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/time/app_time.dart';
 import '../../../core/widgets/otp_dialog.dart';
 import '../../../core/widgets/ui.dart';
@@ -359,7 +360,7 @@ class _ReservationEditPageState extends ConsumerState<ReservationEditPage> {
                               'GSO requested changes. Update the details and '
                               'resubmit for review.',
                           icon: Icons.edit_note,
-                          color: Color(0xFF9A5B13),
+                          color: AppTheme.warning,
                         ),
                       ),
                     SectionCard(

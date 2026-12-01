@@ -135,7 +135,7 @@ class ReservationCard extends StatelessWidget {
                   child: const Text(
                     'GSO requested changes. Review and resubmit.',
                     style: TextStyle(
-                      color: Color(0xFF9A5B13),
+                      color: AppTheme.warning,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),

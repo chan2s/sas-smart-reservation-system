@@ -128,7 +128,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               decoration: BoxDecoration(
                                 color: const Color(
-                                  0xFF0E6B4F,
+                                  0xFF7651B5,
                                 ).withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -144,7 +144,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                                     style: const TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0E6B4F),
+                                      color: Color(0xFF7651B5),
                                     ),
                                   ),
                                   Text(

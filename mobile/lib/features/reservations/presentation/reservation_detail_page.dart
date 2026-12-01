@@ -10,7 +10,6 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time/app_time.dart';
 import '../../../core/widgets/ui.dart';
-import '../../../shared/models/json.dart';
 import '../../../shared/models/reservation.dart';
 import '../../../shared/providers.dart';
 import '../../auth/domain/user.dart';
@@ -47,15 +46,8 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
     if (_reservation == null) setState(() => _loading = true);
     try {
       final cached = await ref
-          .read(cacheRepositoryProvider)
-          .fetch<Reservation>(
-            ownerId: user.id,
-            key: 'reservation:${user.id}:${widget.id}',
-            fetch: () =>
-                ref.read(reservationRepositoryProvider).detail(widget.id),
-            encode: (value) => value.toCacheMap(),
-            decode: (data) => Reservation.fromJson(jsonMap(data)),
-          );
+          .read(reservationRepositoryProvider)
+          .detailCached(ownerId: user.id, id: widget.id);
       if (!mounted) return;
       setState(() {
         _reservation = cached.value;

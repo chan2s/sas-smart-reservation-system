@@ -6,13 +6,23 @@ import '../../../core/widgets/ui.dart';
 import '../../../shared/models/admin.dart';
 import '../../../shared/models/organization.dart';
 import '../../../shared/providers.dart';
+import '../../auth/presentation/auth_controller.dart';
 
-final _organizationsProvider = FutureProvider.autoDispose
-    .family<Paged<Organization>, ({String search, String status})>(
-      (ref, query) => ref
+final _organizationsProvider = StreamProvider.autoDispose
+    .family<Paged<Organization>, ({String search, String status})>((
+      ref,
+      query,
+    ) {
+      final user = ref.watch(authControllerProvider).valueOrNull;
+      if (user == null) return const Stream<Paged<Organization>>.empty();
+      return ref
           .watch(catalogRepositoryProvider)
-          .organizations(search: query.search, status: query.status),
-    );
+          .watchOrganizations(
+            ownerId: user.id,
+            search: query.search,
+            status: query.status,
+          );
+    });
 
 class OrganizationListPage extends ConsumerStatefulWidget {
   const OrganizationListPage({super.key});

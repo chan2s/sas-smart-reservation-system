@@ -190,7 +190,12 @@ class AuthController extends AsyncNotifier<AppUser?> {
     authLog('Session expired; clearing authentication state');
     final user = state.valueOrNull;
     if (user != null) {
-      await ref.read(cacheRepositoryProvider).clearOwner(user.id);
+      // Expiry is not a logout: cached reads may be cleared, but an unsent
+      // reservation draft must remain available if the same account signs in
+      // again. An explicit logout still discards pending data.
+      await ref
+          .read(cacheRepositoryProvider)
+          .clearOwner(user.id, keepPending: true);
     }
     _sessionRevision++;
     state = const AsyncData(null);

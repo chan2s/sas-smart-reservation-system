@@ -31,7 +31,17 @@ class DashboardPage extends ConsumerWidget {
           IconButton(
             tooltip: 'Refresh',
             onPressed: refresh,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => context.go('/notifications'),
+            icon: const Icon(Icons.notifications_none_rounded),
+          ),
+          IconButton(
+            tooltip: 'Profile and settings',
+            onPressed: () => context.go('/profile'),
+            icon: const Icon(Icons.account_circle_outlined),
           ),
         ],
       ),
@@ -144,14 +154,11 @@ class _GreetingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppTheme.brandDark, AppTheme.brand],
-        ),
-        borderRadius: BorderRadius.circular(18),
+        gradient: AppTheme.featuredGradient,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: const Color(0xFFDED2F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,7 +166,7 @@ class _GreetingCard extends StatelessWidget {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                backgroundColor: AppTheme.brand,
                 foregroundColor: Colors.white,
                 child: Text(
                   user.displayName.isEmpty
@@ -176,7 +183,7 @@ class _GreetingCard extends StatelessWidget {
                     Text(
                       'Hello, ${user.displayName}',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppTheme.brandDark,
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                       ),
@@ -186,7 +193,7 @@ class _GreetingCard extends StatelessWidget {
                           ? 'GSO staff workspace'
                           : 'My reservation workspace',
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: AppTheme.textSecondary,
                         fontSize: 12.5,
                       ),
                     ),
@@ -196,7 +203,7 @@ class _GreetingCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
+                  color: Colors.white.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -204,7 +211,7 @@ class _GreetingCard extends StatelessWidget {
                       ? 'ADMIN'
                       : (user.isStaff ? 'STAFF' : 'REQUESTER'),
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppTheme.brandDark,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
@@ -218,7 +225,7 @@ class _GreetingCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
+                color: Colors.white.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Row(
@@ -226,7 +233,7 @@ class _GreetingCard extends StatelessWidget {
                 children: [
                   Icon(
                     Icons.hourglass_top_rounded,
-                    color: Colors.white,
+                    color: AppTheme.brandDark,
                     size: 18,
                   ),
                   SizedBox(width: 8),
@@ -248,19 +255,19 @@ class _GreetingCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
+                color: Colors.white.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.block, color: Colors.white, size: 18),
+                  const Icon(Icons.block, color: AppTheme.brandDark, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       user.reservationBlockReason,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppTheme.brandDark,
                         fontSize: 12.5,
                       ),
                     ),
@@ -301,7 +308,7 @@ class _DashboardBody extends StatelessWidget {
                 label: isStaff ? 'Pending review' : 'Awaiting review',
                 value: '${data.pendingRequests}',
                 icon: Icons.pending_actions_rounded,
-                color: const Color(0xFFB7791F),
+                color: AppTheme.warning,
               ),
             ),
             const SizedBox(width: 10),
@@ -310,7 +317,7 @@ class _DashboardBody extends StatelessWidget {
                 label: 'Today',
                 value: '${data.activeToday}',
                 icon: Icons.today_rounded,
-                color: const Color(0xFF1D6FB8),
+                color: AppTheme.information,
               ),
             ),
           ],
@@ -493,12 +500,12 @@ class _QuickAction extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 104,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+        width: 132,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         decoration: BoxDecoration(
-          color: AppTheme.brand.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.brand.withValues(alpha: 0.12)),
+          color: AppTheme.secondaryBackground,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.border),
         ),
         child: Column(
           children: [

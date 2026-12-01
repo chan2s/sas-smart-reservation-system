@@ -379,7 +379,7 @@ class _UserManagementPageState extends ConsumerState<UserManagementPage> {
                               leading: CircleAvatar(
                                 backgroundColor: user.isActive
                                     ? const Color(
-                                        0xFF0E6B4F,
+                                        0xFF7651B5,
                                       ).withValues(alpha: 0.1)
                                     : Colors.red.withValues(alpha: 0.1),
                                 child: Text(
@@ -390,7 +390,7 @@ class _UserManagementPageState extends ConsumerState<UserManagementPage> {
                                             .toUpperCase(),
                                   style: TextStyle(
                                     color: user.isActive
-                                        ? const Color(0xFF0E6B4F)
+                                        ? const Color(0xFF7651B5)
                                         : Colors.red,
                                     fontWeight: FontWeight.w800,
                                   ),

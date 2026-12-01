@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../shared/models/organization.dart';
 import '../../../shared/providers.dart';
+import '../../auth/presentation/auth_controller.dart';
 
-final _organizationProvider = FutureProvider.autoDispose
-    .family<Organization, int>(
-      (ref, id) => ref.watch(catalogRepositoryProvider).organization(id),
-    );
+final _organizationProvider = StreamProvider.autoDispose
+    .family<Organization, int>((ref, id) {
+      final user = ref.watch(authControllerProvider).valueOrNull;
+      if (user == null) return const Stream<Organization>.empty();
+      return ref
+          .watch(catalogRepositoryProvider)
+          .watchOrganization(user.id, id);
+    });
 
 class OrganizationDetailPage extends ConsumerStatefulWidget {
   const OrganizationDetailPage({super.key, required this.id});
