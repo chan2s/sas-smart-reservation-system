@@ -56,11 +56,10 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('@/hooks/usePwa', () => ({
   usePwa: () => ({
-    promptAvailable: false,
-    promptDismissed: false,
-    isInstalled: false,
-    canShowIosInstructions: false,
-    promptInstall: vi.fn().mockResolvedValue('accepted'),
+    offlineReady: false,
+    updateAvailable: false,
+    acceptUpdate: vi.fn(),
+    dismissUpdate: vi.fn(),
   }),
 }))
 
@@ -87,19 +86,20 @@ afterEach(() => {
 })
 
 describe('SettingsPage', () => {
-  it('offers the Install GSO RESERVE App section to signed-in users', () => {
+  it('offers the Android application download to signed-in users', () => {
     state.user = requester()
     render(
       <MemoryRouter>
         <SettingsPage />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Install GSO RESERVE App' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Install GSO Reserve Android App' })).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Install GSO RESERVE on your device for quicker access and an app-like experience.',
+        'Download the official Android application for convenient access to GSO Reserve.',
       ),
     ).toBeInTheDocument()
+    expect(screen.getByText('Supported platform: Android')).toBeInTheDocument()
   })
 
   it('keeps approval letter configuration out of Account Settings', () => {

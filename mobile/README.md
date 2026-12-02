@@ -23,20 +23,20 @@ explicit synchronization queue.
 ```bash
 flutter pub get
 
-# Debug build: defaults to the local development API.
+# Debug build: defaults to the Android Emulator development API.
 flutter run
 
 # Explicit local backend on a physical phone:
-flutter run --dart-define=API_BASE_URL=http://192.168.1.5:8000/api
+flutter run --dart-define=API_BASE_URL=http://192.168.1.5:8000
 
-# Production build (also the default for release/profile builds):
-flutter build apk --release --dart-define=APP_ENV=production
+# Production APK:
+flutter build apk --release --dart-define=API_BASE_URL=https://sasreserve.pgsytems.asia
 ```
 
-Environment selection is centralized in `lib/core/config/app_env.dart`
-(`APP_ENV` = `development` or `production`, `API_BASE_URL` = absolute HTTP(S)
-URL). See `GSO_RESERVE_MOBILE_API_ENVIRONMENTS.md` for LAN setup, firewall and
-`ALLOWED_HOSTS` details.
+Environment selection is centralized in `lib/core/config/app_env.dart`.
+`API_BASE_URL` is the server origin; the app adds `/api`. See
+[`ENVIRONMENT_SETUP.md`](ENVIRONMENT_SETUP.md) for emulator, LAN, release,
+firewall, and Django `ALLOWED_HOSTS` setup.
 
 ## Offline-first behaviour
 

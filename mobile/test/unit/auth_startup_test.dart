@@ -44,7 +44,7 @@ void main() {
       final user = await cache.cachedProfile(1);
       expect(user, isNotNull);
       expect(user!.username, 'cached-user');
-      expect(user!.displayName, 'Cached User');
+      expect(user.displayName, 'Cached User');
     });
 
     test('cachedProfile returns null for invalid cached data', () async {
@@ -125,7 +125,7 @@ void main() {
       final user = await cache.cachedProfile(6);
       expect(user, isNotNull);
       expect(user!.id, 0);
-      expect(user!.username, 'no-id-user');
+      expect(user.username, 'no-id-user');
     });
   });
 }

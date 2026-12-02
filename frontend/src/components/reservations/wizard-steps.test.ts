@@ -58,11 +58,18 @@ describe('day occupancy from booked events', () => {
 
   it('keeps the backend half-open interval rule: end-to-start adjacency is free', () => {
     // An approved event ending exactly when a candidate starts leaves that
-    // slot free — never treated as overlapping. With approved events present
-    // a free slot means "partial"; no free slot means "full".
+    // slot free — never treated as overlapping.
     const events = [event('APPROVED', '08:00', '09:00')]
-    expect(occupancyFromEvents(events, [9 * 60])).toBe('partial')
+    expect(occupancyFromEvents(events, [8 * 60 + 30, 9 * 60])).toBe('partial')
+    expect(occupancyFromEvents(events, [9 * 60])).toBe('available')
     expect(occupancyFromEvents(events, [8 * 60 + 30])).toBe('full')
+  })
+
+  it('an approved reservation outside the remaining slots leaves the day available', () => {
+    // A morning event that has already ended must not keep today's calendar
+    // marked as partially booked when every remaining slot is free.
+    const events = [event('APPROVED', '08:00', '10:00')]
+    expect(occupancyFromEvents(events, [20 * 60 + 30, 21 * 60, 21 * 60 + 30])).toBe('available')
   })
 
   it('mixed approved and pending events book partially and flag pending', () => {

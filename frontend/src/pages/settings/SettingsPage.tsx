@@ -123,7 +123,7 @@ export function SettingsPage() {
       </Card>
 
       {/* ---------------------------------------------------------- */}
-      {/* Installable app                                            */}
+      {/* Native Android app download                                */}
       {/* ---------------------------------------------------------- */}
       <InstallAppSection />
 

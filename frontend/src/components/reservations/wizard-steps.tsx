@@ -63,21 +63,28 @@ function hasReservationConflict(events: BookedDateEvent[], requestedStart: numbe
 type DayAvailability = keyof typeof DAY_AVAILABILITY
 
 /**
- * Occupancy for one day from its booked events. Only APPROVED reservations
- * commit time (mirroring the backend's AVAILABILITY_BLOCKING_STATUSES), so a
- * day holding pending requests alone is still bookable — the separate pending
- * marker communicates the request without ever making the day look booked.
+ * Occupancy for the bookable slots that remain on a day. Only APPROVED
+ * reservations commit time (mirroring the backend's AVAILABILITY_BLOCKING_STATUSES),
+ * so a day holding pending requests alone is still bookable — the separate
+ * pending marker communicates the request without ever making the day look
+ * booked.
+ *
+ * An approved reservation must actually overlap a candidate slot to count as
+ * occupancy. Otherwise a reservation that already ended (or falls outside the
+ * facility's bookable window) would keep the day marked as partially booked
+ * even though every remaining slot is free.
  */
 export function occupancyFromEvents(
   events: BookedDateEvent[],
   candidateStarts: number[],
 ): 'available' | 'partial' | 'full' {
   const approvedEvents = events.filter((event) => event.status === 'APPROVED')
-  if (approvedEvents.length === 0) return 'available'
-  const hasFreeSlot = candidateStarts.some(
-    (slotStart) => !hasReservationConflict(approvedEvents, slotStart, slotStart + 30),
+  if (approvedEvents.length === 0 || candidateStarts.length === 0) return 'available'
+  const occupiedStarts = candidateStarts.filter((slotStart) =>
+    hasReservationConflict(approvedEvents, slotStart, slotStart + 30),
   )
-  return hasFreeSlot ? 'partial' : 'full'
+  if (occupiedStarts.length === 0) return 'available'
+  return occupiedStarts.length === candidateStarts.length ? 'full' : 'partial'
 }
 
 /** True when the day holds at least one request awaiting GSO review. */

@@ -1,54 +1,44 @@
 import 'package:flutter/foundation.dart';
 
-/// Build-time API environment for development and production.
+/// Build-time environment for the single Django backend.
 ///
-/// Debug builds default to the local Django API on the physical-device LAN.
-/// Profile and release builds default to production. Both values can be
-/// selected explicitly with `APP_ENV` or overridden with `API_BASE_URL`.
+/// Pass the API origin with `--dart-define=API_BASE_URL=...`. The `/api`
+/// prefix used by this application is added here so every request goes
+/// through the same configured API root.
 class AppEnv {
-  static const String _environmentOverride = String.fromEnvironment('APP_ENV');
-  static const String _apiBaseUrlOverride = String.fromEnvironment(
+  static const String _configuredApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000',
   );
-  static const String _developmentApiBaseUrl = 'http://192.168.1.5:8000/api';
-  static const String _productionApiBaseUrl =
-      'https://sasreserve.pgsytems.asia/api';
+  static const String _environmentOverride = String.fromEnvironment('APP_ENV');
 
-  static String get environment {
-    final override = _environmentOverride.trim().toLowerCase();
-    if (override.isNotEmpty) return override;
-    return kDebugMode ? 'development' : 'production';
-  }
+  /// API root including `/api`, without a trailing slash.
+  static final String apiBaseUrl = _buildApiBaseUrl(_configuredApiBaseUrl);
 
-  static bool get isProduction => environment == 'production';
-
-  /// API root including `/api`, with no trailing slash.
-  static String get apiBaseUrl {
-    if (environment != 'development' && environment != 'production') {
-      throw StateError('APP_ENV must be development or production.');
-    }
-
-    final override = _apiBaseUrlOverride.trim();
-    final configured = override.isNotEmpty
-        ? override
-        : isProduction
-        ? _productionApiBaseUrl
-        : _developmentApiBaseUrl;
-    final normalized = configured.replaceFirst(RegExp(r'/+$'), '');
-    final uri = Uri.tryParse(normalized);
+  static String _buildApiBaseUrl(String configuredUrl) {
+    final value = configuredUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse(value);
     if (uri == null ||
         uri.host.isEmpty ||
         (uri.scheme != 'http' && uri.scheme != 'https')) {
       throw StateError('API_BASE_URL must be an absolute HTTP(S) URL.');
     }
-    if (isProduction && uri.scheme != 'https') {
-      throw StateError('Production API_BASE_URL must use HTTPS.');
-    }
-    return normalized;
+
+    final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    final apiPath = path == '/api' || path.endsWith('/api')
+        ? path
+        : '$path/api';
+    return uri
+        .replace(path: apiPath)
+        .toString()
+        .replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  static String get environmentLabel {
+    final override = _environmentOverride.trim();
+    if (override.isNotEmpty) return override;
+    return kReleaseMode ? 'production' : 'development';
   }
 
   static bool get isRelease => kReleaseMode;
-
-  /// Exposed on the profile screen so testers can confirm the target backend.
-  static String get environmentLabel => environment;
 }
