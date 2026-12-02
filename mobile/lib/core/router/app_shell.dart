@@ -17,7 +17,14 @@ class AppShell extends ConsumerWidget {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          border: const Border(top: BorderSide(color: Color(0xFFEAE7F0))),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A30234A),
+              blurRadius: 16,
+              offset: Offset(0, -4),
+            ),
+          ],
+          border: const Border(top: BorderSide(color: Color(0xFFE7E3ED))),
         ),
         child: SafeArea(
           top: false,
@@ -29,6 +36,7 @@ class AppShell extends ConsumerWidget {
                 initialLocation: index == navigationShell.currentIndex,
               );
             },
+            animationDuration: const Duration(milliseconds: 180),
             destinations: [
               const NavigationDestination(
                 icon: Icon(Icons.dashboard_outlined),

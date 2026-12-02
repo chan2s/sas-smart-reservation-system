@@ -49,7 +49,12 @@ class DashboardPage extends ConsumerWidget {
         child: RefreshIndicator(
           onRefresh: refresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.pagePadding,
+              16,
+              AppTheme.pagePadding,
+              28,
+            ),
             children: [
               if (user != null) _GreetingCard(user: user),
               if (sync.pendingCount > 0)
@@ -154,7 +159,7 @@ class _GreetingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: AppTheme.featuredGradient,
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
@@ -182,7 +187,9 @@ class _GreetingCard extends StatelessWidget {
                   children: [
                     Text(
                       'Hello, ${user.displayName}',
-                      style: const TextStyle(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
                         color: AppTheme.brandDark,
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -192,7 +199,7 @@ class _GreetingCard extends StatelessWidget {
                       user.isStaff
                           ? 'GSO staff workspace'
                           : 'My reservation workspace',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 12.5,
                       ),
@@ -228,7 +235,7 @@ class _GreetingCard extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
@@ -241,7 +248,11 @@ class _GreetingCard extends StatelessWidget {
                     child: Text(
                       'Your account is pending approval. You can view information '
                       'but cannot create or change reservations yet.',
-                      style: TextStyle(color: Colors.white, fontSize: 12.5),
+                      style: const TextStyle(
+                        color: AppTheme.brandDark,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],
@@ -414,7 +425,10 @@ class _Metric extends StatelessWidget {
             ),
             Text(
               label,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppTheme.textSecondary,
+              ),
             ),
           ],
         ),
@@ -462,7 +476,7 @@ class _ReservationSection extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade600,
+                            color: AppTheme.textSecondary,
                           ),
                         ),
                       ],

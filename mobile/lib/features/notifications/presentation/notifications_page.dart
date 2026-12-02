@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/time/app_time.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../shared/models/notification.dart';
 import '../../../shared/providers.dart';
@@ -57,10 +58,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                       setState(() => _markingAll = false);
                     }
                   },
-            child: const Text(
-              'Mark all read',
-              style: TextStyle(color: Colors.white, fontSize: 12.5),
-            ),
+            child: const Text('Mark all read'),
           ),
         ],
       ),
@@ -84,19 +82,21 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               await ref.read(notificationsProvider.future);
             },
             child: ListView.separated(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               itemCount: page.results.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final item = page.results[index];
                 return Card(
-                  color: item.read ? Colors.white : const Color(0xFFF0F7F3),
+                  color: item.read ? AppTheme.surface : const Color(0xFFF1ECF8),
                   child: ListTile(
                     onTap: () => _open(item),
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
+                        color: item.read
+                            ? AppTheme.secondaryBackground
+                            : AppTheme.lavender,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -145,7 +145,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                               : AppTime.timeAgo(item.createdAt),
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey.shade600,
+                            color: AppTheme.textMuted,
                           ),
                         ),
                       ],

@@ -428,22 +428,33 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).valueOrNull;
     final reservation = _reservation;
+    final reference = reservation?.reference.trim() ?? '';
     return Scaffold(
       appBar: AppBar(
+        leading: const BackButton(),
+        leadingWidth: 56,
+        titleSpacing: 0,
+        toolbarHeight: 60,
         title: Text(
-          reservation?.reference.isNotEmpty == true
-              ? reservation!.reference
+          reference.isNotEmpty ? reference : 'Reservation',
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          semanticsLabel: reference.isNotEmpty
+              ? 'Reservation reference $reference'
               : 'Reservation',
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, size: AppTheme.iconSize),
           ),
         ],
       ),
       body: SafeArea(
+        top: false,
+        bottom: false,
         child: _loading && reservation == null
             ? const LoadingView()
             : _error != null && reservation == null
@@ -453,7 +464,13 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.pagePadding,
+                    14,
+                    AppTheme.pagePadding,
+                    AppTheme.space6,
+                  ),
                   children: [
                     if (_fromCache) CachedBanner(fetchedAt: _fetchedAt),
                     if (_busy) const LinearProgressIndicator(),
@@ -499,6 +516,7 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                           InfoRow(
                             label: 'Facility',
                             value: reservation.facility,
+                            vertical: true,
                           ),
                           InfoRow(
                             label: 'Date',
@@ -514,6 +532,7 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                           InfoRow(
                             label: 'Organization',
                             value: reservation.organization,
+                            vertical: true,
                           ),
                           InfoRow(
                             label: 'Requester type',
@@ -539,7 +558,11 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                       title: 'Event details',
                       child: Column(
                         children: [
-                          InfoRow(label: 'Event', value: reservation.eventName),
+                          InfoRow(
+                            label: 'Event',
+                            value: reservation.eventName,
+                            vertical: true,
+                          ),
                           InfoRow(
                             label: 'Type',
                             value: reservation.eventTypeLabel,
@@ -548,19 +571,29 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                             label: 'Expected participants',
                             value: '${reservation.expectedParticipants}',
                           ),
-                          InfoRow(label: 'Purpose', value: reservation.purpose),
+                          InfoRow(
+                            label: 'Purpose',
+                            value: reservation.purpose,
+                            vertical: true,
+                          ),
                           if (reservation.description.isNotEmpty)
                             InfoRow(
                               label: 'Description',
                               value: reservation.description,
+                              vertical: true,
                             ),
                           if (reservation.specialRequirements.isNotEmpty)
                             InfoRow(
                               label: 'Special requirements',
                               value: reservation.specialRequirements,
+                              vertical: true,
                             ),
                           if (reservation.notes.isNotEmpty)
-                            InfoRow(label: 'Notes', value: reservation.notes),
+                            InfoRow(
+                              label: 'Notes',
+                              value: reservation.notes,
+                              vertical: true,
+                            ),
                         ],
                       ),
                     ),
@@ -572,10 +605,12 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                           InfoRow(
                             label: 'Contact person',
                             value: reservation.contactPerson,
+                            vertical: true,
                           ),
                           InfoRow(
                             label: 'Email',
                             value: reservation.contactEmail,
+                            vertical: true,
                           ),
                           InfoRow(
                             label: 'Mobile',
@@ -994,53 +1029,46 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppTheme.brandDark, AppTheme.brand],
-        ),
-        borderRadius: BorderRadius.circular(18),
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   reservation.reference,
                   style: const TextStyle(
-                    color: Colors.white70,
+                    color: AppTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
+                    height: 1.35,
                   ),
                 ),
               ),
+              const SizedBox(width: 12),
               StatusChip(
                 status: reservation.status,
                 label: reservation.statusLabel,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             reservation.eventName,
             style: const TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
+              color: AppTheme.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${reservation.facility} • ${AppTime.dateLong(reservation.date)}\n'
-            '${AppTime.time12(reservation.startTime)} – '
-            '${AppTime.time12(reservation.endTime)}',
-            style: const TextStyle(color: Colors.white70, height: 1.45),
           ),
         ],
       ),

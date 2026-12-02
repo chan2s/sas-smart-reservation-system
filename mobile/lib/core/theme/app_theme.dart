@@ -1,32 +1,51 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 /// Shared visual tokens for the GSO Reserve light interface.
 class AppTheme {
-  static const background = Color(0xFFF7F6FB);
-  static const secondaryBackground = Color(0xFFF0EDF8);
+  static const background = Color(0xFFF6F5F9);
+  static const secondaryBackground = Color(0xFFEFEDF5);
   static const surface = Color(0xFFFFFFFF);
-  static const brand = Color(0xFF7651B5);
-  static const brandDark = Color(0xFF55347F);
-  static const accent = Color(0xFFB9A1E3);
-  static const lavender = Color(0xFFE9E0F7);
-  static const textPrimary = Color(0xFF252331);
-  static const textSecondary = Color(0xFF625E70);
-  static const textMuted = Color(0xFF777385);
-  static const success = Color(0xFF247A58);
-  static const warning = Color(0xFF956313);
-  static const error = Color(0xFFB64150);
-  static const information = Color(0xFF4E70B7);
-  static const border = Color(0xFFEAE7F0);
+  static const brand = Color(0xFF7450A8);
+  static const brandDark = Color(0xFF553579);
+  static const accent = Color(0xFFBBA7D5);
+  static const lavender = Color(0xFFE9DFF5);
+  static const textPrimary = Color(0xFF262330);
+  static const textSecondary = Color(0xFF777381);
+  static const textMuted = Color(0xFFA09CAA);
+  static const success = Color(0xFF287D5C);
+  static const warning = Color(0xFFA97827);
+  static const error = Color(0xFFC64D58);
+  static const information = Color(0xFF5279B5);
+  static const border = Color(0xFFE7E3ED);
+  static const subtleBorder = Color(0xFFF0EDF4);
 
+  // Four/eight point rhythm shared by pages and reusable components.
+  static const space1 = 4.0;
+  static const space2 = 8.0;
+  static const space3 = 12.0;
+  static const space4 = 16.0;
+  static const space5 = 20.0;
+  static const space6 = 24.0;
   static const pagePadding = 20.0;
-  static const sectionGap = 20.0;
-  static const cardRadius = 18.0;
-  static const controlRadius = 14.0;
+  static const sectionGap = 24.0;
+  static const cardPadding = 16.0;
+  static const cardRadius = 16.0;
+  static const controlRadius = 12.0;
+  static const compactRadius = 10.0;
+  static const iconSize = 20.0;
+  static const tapTarget = 48.0;
+  static const cardElevation = 0.0;
+  static const transitionFast = Duration(milliseconds: 140);
+  static const transitionPage = Duration(milliseconds: 220);
+  static const cardShadow = <BoxShadow>[
+    BoxShadow(color: Color(0x0A30234A), blurRadius: 14, offset: Offset(0, 5)),
+  ];
 
   static const featuredGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFF1EAFB), Color(0xFFE6DCF6)],
+    colors: [Color(0xFFF0EAF7), Color(0xFFE8E0F1)],
   );
 
   static ThemeData get light {
@@ -88,13 +107,13 @@ class AppTheme {
         iconTheme: IconThemeData(color: textPrimary),
       ),
       cardTheme: CardThemeData(
-        elevation: 1,
+        elevation: cardElevation,
         color: surface,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cardRadius),
-          side: const BorderSide(color: border),
+          side: const BorderSide(color: subtleBorder),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -102,7 +121,7 @@ class AppTheme {
         fillColor: surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 16,
+          vertical: 14,
         ),
         border: outline,
         enabledBorder: outline,
@@ -125,7 +144,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size.fromHeight(tapTarget),
           backgroundColor: brand,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
@@ -136,7 +155,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size.fromHeight(tapTarget),
           foregroundColor: brandDark,
           side: const BorderSide(color: Color(0xFFD8CBEA)),
           shape: RoundedRectangleBorder(
@@ -160,7 +179,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: lavender,
         elevation: 0,
-        height: 68,
+        height: 70,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontSize: 11,
@@ -176,8 +195,13 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: secondaryBackground,
         selectedColor: lavender,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         side: BorderSide.none,
+        labelStyle: const TextStyle(
+          color: textSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       dividerTheme: const DividerThemeData(
         color: border,
@@ -196,7 +220,19 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        backgroundColor: textPrimary,
+        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      splashFactory: InkSparkle.splashFactory,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+        },
       ),
     );
   }

@@ -16,9 +16,13 @@ class LoadingView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(),
+          const SizedBox(
+            width: 26,
+            height: 26,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
+          ),
           const SizedBox(height: 14),
-          Text(label, style: TextStyle(color: Colors.grey.shade600)),
+          Text(label, style: const TextStyle(color: AppTheme.textSecondary)),
         ],
       ),
     );
@@ -39,11 +43,7 @@ class ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: 52,
-              color: Colors.grey.shade500,
-            ),
+            Icon(Icons.cloud_off_rounded, size: 52, color: AppTheme.textMuted),
             const SizedBox(height: 12),
             Text(
               message,
@@ -87,7 +87,15 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 50, color: AppTheme.accent),
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: AppTheme.lavender.withValues(alpha: 0.62),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Icon(icon, size: 30, color: AppTheme.brand),
+            ),
             const SizedBox(height: 14),
             Text(
               title,
@@ -99,7 +107,7 @@ class EmptyState extends StatelessWidget {
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade600),
+                style: const TextStyle(color: AppTheme.textSecondary),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 18), action!],
@@ -160,7 +168,19 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: AppTheme.subtleBorder),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0x0A30234A).withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Padding(
         padding: padding,
         child: Column(
@@ -168,7 +188,7 @@ class SectionCard extends StatelessWidget {
           children: [
             if (title != null || trailing != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: Row(
                   children: [
                     if (title != null)
@@ -176,8 +196,9 @@ class SectionCard extends StatelessWidget {
                         child: Text(
                           title!,
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textPrimary,
                           ),
                         ),
                       ),
@@ -199,42 +220,64 @@ class InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.emphasis = false,
+    this.vertical = false,
   });
 
   final String label;
   final String value;
   final bool emphasis;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 132,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? '—' : value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: emphasis ? FontWeight.w700 : FontWeight.w500,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
+    final labelText = Text(
+      label,
+      style: TextStyle(
+        color: AppTheme.textSecondary,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        height: 1.35,
       ),
+    );
+    final valueText = Text(
+      value.isEmpty ? '—' : value,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: emphasis ? FontWeight.w700 : FontWeight.w600,
+        height: 1.4,
+        color: AppTheme.textPrimary,
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final value = this.value.trim();
+        final stack =
+            vertical ||
+            constraints.maxWidth < 380 ||
+            label.length > 19 ||
+            value.length > 44;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: stack
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    labelText,
+                    const SizedBox(height: 4),
+                    SizedBox(width: double.infinity, child: valueText),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 2, child: labelText),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 3, child: valueText),
+                  ],
+                ),
+        );
+      },
     );
   }
 }
