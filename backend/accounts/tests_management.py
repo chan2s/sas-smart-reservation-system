@@ -300,7 +300,7 @@ class UserManagementPermissionTests(APITestCase):
         self.assertTrue(User.objects.filter(pk=self.staff.pk).exists())
 
     def test_staff_cannot_list_or_delete(self):
-        """Management is administrator-only — GSO staff are refused."""
+        """Management is administrator-only — GSU staff are refused."""
         client = _client_as(self.staff)
         self.assertEqual(client.get("/api/auth/users/").status_code, 403)
         self.assertEqual(

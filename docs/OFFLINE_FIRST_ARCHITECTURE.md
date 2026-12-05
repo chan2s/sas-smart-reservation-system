@@ -1,7 +1,7 @@
-# GSO RESERVE — Offline-First Architecture
+# GSU RESERVE — Offline-First Architecture
 
 This document is the authoritative reference for the offline-first layers added
-around the existing GSO RESERVE application. It describes **what is actually
+around the existing GSU RESERVE application. It describes **what is actually
 implemented**, where it lives, and which behaviours are deliberately not
 supported.
 
@@ -323,7 +323,7 @@ remain server-only and are still blocked by `isMutationAllowed()` in
 A rejected operation keeps its server error (for example the structured
 availability report on `409`) in `lastError`. The user reviews it on `/offline`,
 then retries or discards. There is no automatic merge or force-resubmit — the
-GSO staff workflow must be used to resolve a genuine conflict.
+GSU staff workflow must be used to resolve a genuine conflict.
 
 ---
 

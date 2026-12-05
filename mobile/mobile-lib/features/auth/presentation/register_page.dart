@@ -378,7 +378,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                             const Padding(
                               padding: EdgeInsets.only(top: 10),
                               child: Text(
-                                'No campus organizations are published. Contact GSO.',
+                                'No campus organizations are published. Contact GSU.',
                                 style: TextStyle(color: Colors.red),
                               ),
                             ),

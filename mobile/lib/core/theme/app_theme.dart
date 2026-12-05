@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Shared visual tokens for the GSO Reserve light interface.
+/// Shared visual tokens for the GSU Reserve light interface.
 class AppTheme {
   static const background = Color(0xFFF6F5F9);
   static const secondaryBackground = Color(0xFFEFEDF5);

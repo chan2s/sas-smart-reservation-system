@@ -93,7 +93,7 @@ import { ReservationDetailPage } from './ReservationDetailPage'
 function reservation(overrides: Partial<ReservationDetail> = {}): ReservationDetail {
   return {
     id: 7,
-    reservation_id: 'GSO-2026-00007',
+    reservation_id: 'GSU-2026-00007',
     event_name: 'Science Fair',
     event_type: 'ACADEMIC',
     event_type_label: 'Academic',
@@ -237,7 +237,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('ReservationDetailPage routing letters', () => {
-  it('shows separate GSO and CAS letters when the backend reports them', () => {
+  it('shows separate GSU and CAS letters when the backend reports them', () => {
     state.reservation = reservation({
       gso_routing_letter_available: true,
       gso_routing_letter_generated_at: '2026-10-10T09:00:00+08:00',
@@ -247,7 +247,7 @@ describe('ReservationDetailPage routing letters', () => {
     renderPage()
 
     expect(screen.getByText('Routing Letters')).toBeInTheDocument()
-    expect(screen.getByText('GSO Routing Letter')).toBeInTheDocument()
+    expect(screen.getByText('GSU Routing Letter')).toBeInTheDocument()
     expect(screen.getByText('CAS Routing Letter')).toBeInTheDocument()
     expect(screen.getByText('Permission to use the Sound System')).toBeInTheDocument()
     expect(screen.getByText(/Permission to use the LED Wall/)).toBeInTheDocument()
@@ -258,7 +258,7 @@ describe('ReservationDetailPage routing letters', () => {
     expect(screen.queryByText('Routing Letters')).not.toBeInTheDocument()
   })
 
-  it('shows the CAS letter to the requesting account without the GSO letter', () => {
+  it('shows the CAS letter to the requesting account without the GSU letter', () => {
     state.isStaff = false
     state.reservation = reservation({
       cas_routing_letter_available: true,
@@ -268,7 +268,7 @@ describe('ReservationDetailPage routing letters', () => {
 
     expect(screen.getByText('Routing Letters')).toBeInTheDocument()
     expect(screen.getByText('CAS Routing Letter')).toBeInTheDocument()
-    expect(screen.queryByText('GSO Routing Letter')).not.toBeInTheDocument()
+    expect(screen.queryByText('GSU Routing Letter')).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Download CAS Routing Letter' }),
     ).toBeInTheDocument()
@@ -276,7 +276,7 @@ describe('ReservationDetailPage routing letters', () => {
 })
 
 describe('ReservationDetailPage direct editing access', () => {
-  it('offers the no-OTP edit form to authorized GSO staff for eligible reservations', () => {
+  it('offers the no-OTP edit form to authorized GSU staff for eligible reservations', () => {
     state.reservation = reservation({ status: 'PENDING', can_edit: true })
     renderPage()
     expect(screen.getByRole('button', { name: 'Edit reservation' })).toBeTruthy()
@@ -376,7 +376,7 @@ describe('ReservationDetailPage revision request', () => {
     expect(email.readOnly).toBe(true)
 
     const subject = within(dialog).getByLabelText('Email subject') as HTMLInputElement
-    expect(subject.value).toBe('Action Required: Reservation Revision – GSO-2026-00007')
+    expect(subject.value).toBe('Action Required: Reservation Revision – GSU-2026-00007')
     expect(within(dialog).getByLabelText('Message to the requester')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy()
     expect(

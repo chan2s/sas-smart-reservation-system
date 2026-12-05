@@ -1,5 +1,5 @@
 {% autoescape off %}
-GSO RESERVE - Reservation rescheduled
+GSU RESERVE - Reservation rescheduled
 
 Reservation {{ reservation_id }} for {{ event_name }} at {{ facility }} has been moved to:
 

@@ -83,7 +83,7 @@ class _PublicTrackPageState extends ConsumerState<PublicTrackPage> {
                 autofocus: true,
                 decoration: const InputDecoration(
                   labelText: 'Reservation reference',
-                  hintText: 'e.g. GSO-2026-000123',
+                  hintText: 'e.g. GSU-2026-000123',
                   prefixIcon: Icon(Icons.tag),
                 ),
                 onSubmitted: (_) => _track(),

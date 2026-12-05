@@ -234,7 +234,7 @@ void main() {
         {'id': 3, 'name': 'Projector', 'is_active': true},
       ]);
       await cache.putOrganizations(_ownerId, [
-        {'id': 9, 'organization_name': 'GSO'},
+        {'id': 9, 'organization_name': 'GSU'},
       ]);
 
       final facilities = await cache.facilities();
@@ -243,7 +243,7 @@ void main() {
 
       expect((facilities!.data as List).single['name'], 'Gymnasium');
       expect((equipment!.data as List).single['name'], 'Projector');
-      expect((organizations!.data as List).single['organization_name'], 'GSO');
+      expect((organizations!.data as List).single['organization_name'], 'GSU');
     });
 
     test('migrates a v1 database without losing cached snapshots', () async {

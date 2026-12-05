@@ -315,7 +315,7 @@ class SyncController extends Notifier<SyncState> {
         await _recordFailure(
           queue,
           user.id,
-          'The GSO Reserve server is unreachable. Your draft stays on this '
+          'The GSU Reserve server is unreachable. Your draft stays on this '
           'device and will retry automatically.',
         );
         return;

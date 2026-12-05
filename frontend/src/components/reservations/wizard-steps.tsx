@@ -87,7 +87,7 @@ export function occupancyFromEvents(
   return occupiedStarts.length === candidateStarts.length ? 'full' : 'partial'
 }
 
-/** True when the day holds at least one request awaiting GSO review. */
+/** True when the day holds at least one request awaiting GSU review. */
 export function hasPendingRequest(events: BookedDateEvent[]): boolean {
   return events.some((event) => event.status === 'PENDING')
 }
@@ -940,7 +940,7 @@ export function StepReview({
             </div>
           )}
           {details.staffNotes && (
-            <ReviewRow label="Notes for GSO staff" value={details.staffNotes} />
+            <ReviewRow label="Notes for GSU staff" value={details.staffNotes} />
           )}
         </dl>
       </Card>

@@ -773,7 +773,7 @@ export const endpoints = {
     )
   },
   facility: (id: number) => api.get<Facility>(`/api/facilities/${id}/`),
-  // --- Admin facility management (GSO staff only) --------------------
+  // --- Admin facility management (GSU staff only) --------------------
   createFacility: (payload: FacilityPayload | FormData) =>
     payload instanceof FormData
       ? api.postForm<Facility>('/api/facilities/', payload)

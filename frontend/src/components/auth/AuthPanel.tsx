@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-/** GSO RESERVE brand lockup (icon + wordmark + descriptor). */
+/** GSU RESERVE brand lockup (icon + wordmark + descriptor). */
 export function BrandMark({
   onDark = false,
   className,
@@ -18,7 +18,7 @@ export function BrandMark({
           !onDark && 'ring-1 ring-line',
         )}
       >
-        <img src="/pwa-192x192.png" alt="GSO Reserve app icon" className="h-full w-full object-contain" />
+        <img src="/pwa-192x192.png" alt="GSU Reserve app icon" className="h-full w-full object-contain" />
       </span>
       <span className="leading-tight select-none">
         <span
@@ -27,7 +27,7 @@ export function BrandMark({
             onDark ? 'text-white' : 'text-ink',
           )}
         >
-          GSO RESERVE
+          GSU RESERVE
         </span>
         <span
           className={cn(
@@ -72,7 +72,7 @@ const DEFAULT_BENEFITS = [
 export function AuthVisualPanel({
   headline,
   benefits = DEFAULT_BENEFITS,
-  footnote = 'Managed by the GSO Office',
+  footnote = 'Managed by the GSU Office',
 }: {
   headline: string
   benefits?: string[]
@@ -81,25 +81,8 @@ export function AuthVisualPanel({
   return (
     <aside
       className="relative hidden overflow-hidden bg-navy text-white lg:flex lg:flex-col lg:justify-between"
-      aria-label="GSO Reserve overview"
+      aria-label="GSU Reserve overview"
     >
-      {/* Decorative washes + grid — kept subtle, aria-hidden */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div className="absolute -right-48 -top-48 size-[560px] rounded-full bg-brand/25 blur-3xl" />
-        <div className="absolute -bottom-56 -left-40 size-[480px] rounded-full bg-brand/15 blur-3xl" />
-        <div
-          className="absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
-            backgroundSize: '64px 64px',
-          }}
-        />
-      </div>
-
       <div className="relative z-10 flex h-full flex-col justify-between p-12 xl:p-16">
         <BrandMark onDark />
 

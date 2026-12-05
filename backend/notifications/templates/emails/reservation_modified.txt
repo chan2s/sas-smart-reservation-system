@@ -1,6 +1,6 @@
-GSO RESERVE - Reservation changes submitted
+GSU RESERVE - Reservation changes submitted
 
-Reservation {{ reservation_id }} was updated after email verification. It remains subject to GSO review.
+Reservation {{ reservation_id }} was updated after email verification. It remains subject to GSU review.
 
 Event: {{ event_name }}
 Facility: {{ facility }}

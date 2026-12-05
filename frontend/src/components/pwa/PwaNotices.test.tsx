@@ -47,11 +47,11 @@ afterEach(() => {
 describe('PwaNotices Android app promotion', () => {
   it('shows the native app promotion and direct APK link after the existing delay', () => {
     renderNotices()
-    expect(screen.queryByText('Install GSO Reserve Mobile App')).toBeNull()
+    expect(screen.queryByText('Install GSU Reserve Mobile App')).toBeNull()
 
     advanceNoticeDelay()
 
-    expect(screen.getByText('GSO RESERVE ANDROID APP')).toBeInTheDocument()
+    expect(screen.getByText('GSU RESERVE ANDROID APP')).toBeInTheDocument()
     expect(screen.getByText('Get convenient access to facility reservations, reservation tracking, and other supported mobile features.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Download APK' })).toHaveAttribute('href', ANDROID_APP_DOWNLOAD_URL)
     expect(screen.getByRole('button', { name: 'Dismiss Android app download notice' })).toBeInTheDocument()
@@ -61,13 +61,13 @@ describe('PwaNotices Android app promotion', () => {
     renderNotices()
     advanceNoticeDelay()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss Android app download notice' }))
-    expect(screen.queryByText('Install GSO Reserve Mobile App')).toBeNull()
+    expect(screen.queryByText('Install GSU Reserve Mobile App')).toBeNull()
     expect(localStorage.getItem('sas_pwa_install_dismissed_at')).not.toBeNull()
 
     cleanup()
     renderNotices()
     advanceNoticeDelay()
-    expect(screen.queryByText('Install GSO Reserve Mobile App')).toBeNull()
+    expect(screen.queryByText('Install GSU Reserve Mobile App')).toBeNull()
   })
 
   it('does not offer an Android APK action to iPhone users', () => {

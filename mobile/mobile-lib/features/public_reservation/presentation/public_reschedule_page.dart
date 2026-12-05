@@ -186,7 +186,7 @@ class _PublicReschedulePageState extends ConsumerState<PublicReschedulePage> {
       );
       if (!mounted) return;
       if (verified) {
-        showInfoSnack(context, 'Reschedule request submitted for GSO review.');
+        showInfoSnack(context, 'Reschedule request submitted for GSU review.');
         context.pop(true);
       }
     } on ApiException catch (error) {
@@ -280,7 +280,7 @@ class _PublicReschedulePageState extends ConsumerState<PublicReschedulePage> {
                     const SizedBox(height: 10),
                     const Text(
                       'The reservation remains approved on its current '
-                      'schedule until GSO staff approve this request. A '
+                      'schedule until GSU staff approve this request. A '
                       '6-digit code will be emailed to the contact address.',
                       style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),

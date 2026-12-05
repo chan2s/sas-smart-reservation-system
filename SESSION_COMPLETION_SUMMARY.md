@@ -1,7 +1,7 @@
 # Session Completion Summary
 
 ## Session Overview
-**Project:** GSO RESERVE - Smart Facility and Resource Reservation System
+**Project:** GSU RESERVE - Smart Facility and Resource Reservation System
 **Feature:** Organization Reservation History & Pending Reservations  
 **Date:** 2026-11-17  
 **Status:** ✅ COMPLETE AND VERIFIED  

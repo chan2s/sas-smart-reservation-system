@@ -39,7 +39,7 @@ const CAPABILITIES = [
 ]
 
 const PROJECT_FACTS = [
-  { label: 'Project', value: 'GSO RESERVE', icon: <Sparkles className="size-4" aria-hidden /> },
+  { label: 'Project', value: 'GSU RESERVE', icon: <Sparkles className="size-4" aria-hidden /> },
   { label: 'Group', value: 'Group 10', icon: <Layers className="size-4" aria-hidden /> },
   {
     label: 'Institution',
@@ -78,25 +78,12 @@ export function AboutPage() {
       />
 
       {/* ===================================================================
-          Hero — the identity statement of GSO RESERVE
+          Hero — the identity statement of GSU RESERVE
           =================================================================== */}
       <section
         className="relative overflow-hidden rounded-b-[2rem] bg-navy pb-24 pt-36 sm:rounded-b-[3rem] sm:pb-32 sm:pt-44"
         aria-labelledby="about-title"
       >
-        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className="absolute inset-0 opacity-[0.07]"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
-              backgroundSize: '72px 72px',
-            }}
-          />
-          <div className="absolute -right-40 -top-40 size-[520px] rounded-full bg-brand/25 blur-3xl" />
-          <div className="absolute -bottom-56 -left-32 size-[420px] rounded-full bg-brand/10 blur-3xl" />
-        </div>
-
         <div className="relative z-10 mx-auto max-w-[var(--container-max)] px-5 sm:px-8">
           <Link
             to="/"
@@ -115,7 +102,7 @@ export function AboutPage() {
                 id="about-title"
                 className="mt-6 text-[clamp(2.75rem,6vw,4.75rem)] font-extrabold leading-[0.98] tracking-[-0.035em] text-white"
               >
-                GSO RESERVE
+                GSU RESERVE
               </h1>
             </Reveal>
             <Reveal delay={0.16}>
@@ -125,7 +112,7 @@ export function AboutPage() {
             </Reveal>
             <Reveal delay={0.24}>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-white/65">
-                GSO Reserve is a web-based platform developed to streamline and modernize the
+                GSU Reserve is a web-based platform developed to streamline and modernize the
                 facility and resource reservation process at Negros Oriental State University –
                 Bayawan-Sta. Catalina Campus (NORSU-BSC).
               </p>
@@ -198,7 +185,7 @@ export function AboutPage() {
             </Reveal>
             <Reveal delay={0.14}>
               <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-body">
-                GSO Reserve is developed as an academic capstone project by Group 10. The project
+                GSU Reserve is developed as an academic capstone project by Group 10. The project
                 aims to improve reservation accessibility, operational efficiency, and resource
                 management at NORSU-BSC through a centralized web-based reservation platform.
               </p>
@@ -262,14 +249,14 @@ export function AboutPage() {
                     Developer · Group 10 Capstone Project
                   </p>
                   <p className="mt-5 max-w-md text-sm leading-relaxed text-body">
-                    Designed and built GSO Reserve as the Group 10 capstone project for
+                    Designed and built GSU Reserve as the Group 10 capstone project for
                     NORSU-BSC.
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 border-t border-line bg-soft px-8 py-4 text-xs text-muted sm:px-10">
                 <Package className="size-3.5" aria-hidden />
-                Project: GSO RESERVE
+                Project: GSU RESERVE
                 <span className="text-faint" aria-hidden>
                   ·
                 </span>
@@ -281,21 +268,13 @@ export function AboutPage() {
       </section>
 
       {/* ===================================================================
-          Return to the landing page / start using GSO RESERVE
+          Return to the landing page / start using GSU RESERVE
           =================================================================== */}
-      <section className="relative overflow-hidden bg-navy py-24 sm:py-28">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <div className="absolute -right-40 top-1/2 size-[420px] -translate-y-1/2 rounded-full bg-brand/20 blur-3xl" />
-          <div className="absolute -bottom-40 -left-32 size-[360px] rounded-full bg-brand/10 blur-3xl" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-3xl px-5 text-center">
+      <section className="overflow-hidden bg-navy py-24 sm:py-28">
+        <div className="mx-auto max-w-3xl px-5 text-center">
           <Reveal>
             <h2 className="text-[clamp(2rem,4.5vw,3rem)] font-bold leading-[1.08] tracking-tight text-white">
-              Explore GSO RESERVE
+              Explore GSU RESERVE
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/70">
               Return to the landing page to browse facilities and equipment, or start a
@@ -323,11 +302,11 @@ export function AboutPage() {
 
       <footer className="border-t border-line bg-white" aria-label="Site footer">
         <div className="mx-auto flex max-w-[var(--container-max-wide)] flex-col gap-4 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <Link to="/" aria-label="GSO Reserve home">
+          <Link to="/" aria-label="GSU Reserve home">
             <BrandMark />
           </Link>
           <p className="text-xs text-muted">
-            &copy; {new Date().getFullYear()} GSO RESERVE · Group 10 Capstone Project ·
+            &copy; {new Date().getFullYear()} GSU RESERVE · Group 10 Capstone Project ·
             NORSU-BSC
           </p>
         </div>

@@ -396,7 +396,7 @@ class ReservationResubmitTests(TestCase):
         self.assertEqual(reservation.event_name, "Orientation")
 
     def test_staff_can_resubmit_on_behalf(self):
-        """GSO staff keep their authorized ability to revise a pending reservation."""
+        """GSU staff keep their authorized ability to revise a pending reservation."""
         self._request_changes()
         response = self._resubmit(user=self.admin)
         self.assertEqual(response.status_code, 200, response.content)

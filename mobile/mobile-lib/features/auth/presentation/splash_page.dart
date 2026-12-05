@@ -16,7 +16,7 @@ class SplashPage extends StatelessWidget {
             Icon(Icons.event_available_rounded, color: Colors.white, size: 64),
             SizedBox(height: 14),
             Text(
-              'GSO RESERVE',
+              'GSU RESERVE',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 22,

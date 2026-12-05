@@ -2,7 +2,7 @@
 @import '@fontsource-variable/inter';
 
 /* ==========================================================================
-   GSO Reserve — design tokens
+   GSU Reserve — design tokens
    A calm, premium institutional palette. Neutrals carry the interface;
    pastel accents are reserved for semantic status and subtle decoration.
    ========================================================================== */
@@ -10,14 +10,14 @@
 /* Centralized nav theming — change the whole header in one place. */
 :root {
   --nav-background: #0b1220;
-  --nav-background-applied: rgba(11, 18, 32, 0.85);
+  --nav-background-applied: #0b1220;
   --nav-foreground: #ffffff;
   --nav-foreground-muted: rgba(255, 255, 255, 0.70);
   --nav-border: rgba(255, 255, 255, 0.10);
   --nav-accent: var(--color-brand);
   --nav-button-background: var(--color-brand);
   --nav-button-foreground: #ffffff;
-  --nav-scrolled-background: rgba(11, 18, 32, 0.90);
+  --nav-scrolled-background: #0b1220;
   --nav-scrolled-border: rgba(255, 255, 255, 0.15);
 }
 
@@ -75,12 +75,6 @@
   --color-status-maintenance-bg: #fff7ed;
   --color-status-partial: #d97706;
   --color-status-partial-bg: #fffbeb;
-
-  /* Decorative pastels */
-  --color-blob-blue: #dbeafe;
-  --color-blob-indigo: #e0e7ff;
-  --color-blob-emerald: #d1fae5;
-  --color-blob-amber: #fef3c7;
 
   /* Shadows — soft, low-contrast */
   --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 1px 3px 0 rgb(16 24 40 / 0.06);
@@ -212,26 +206,16 @@
   animation: hero-rise 900ms var(--ease-out-soft) both;
 }
 
-/* Skeleton shimmer */
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
   }
 }
 
 @utility skeleton {
   @apply rounded-md;
-  background: linear-gradient(
-    90deg,
-    var(--color-softer) 25%,
-    var(--color-soft) 50%,
-    var(--color-softer) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.6s ease-in-out infinite;
+  background: var(--color-softer);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
 }
 
 /* Reduced motion — respect user preference */
@@ -249,8 +233,7 @@
   [data-clip-reveal],
   [data-visual-media],
   [data-facility-featured-media],
-  [data-facility-side-media],
-  [data-cta-background] {
+  [data-facility-side-media] {
     clip-path: none !important;
     transform: none !important;
   }
@@ -286,3 +269,4 @@
     border: none !important;
   }
 }
+

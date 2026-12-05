@@ -7,7 +7,7 @@ self.addEventListener('push', (event) => {
     payload = {}
   }
   if (!payload || typeof payload !== 'object') payload = {}
-  const title = typeof payload.title === 'string' ? payload.title : 'GSO RESERVE'
+  const title = typeof payload.title === 'string' ? payload.title : 'GSU RESERVE'
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'You have an update. Sign in to view it.',
     icon: '/pwa-192x192.png',

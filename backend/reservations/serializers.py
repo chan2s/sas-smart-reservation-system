@@ -301,7 +301,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
     can_cancel = serializers.SerializerMethodField()
     cancellation_reason = serializers.SerializerMethodField()
     # Edit/resubmit eligibility, decided on the backend with the SAME rule the
-    # ``resubmit`` endpoint enforces (owner or GSO staff, status PENDING). The
+    # ``resubmit`` endpoint enforces (owner or GSU staff, status PENDING). The
     # frontend only uses it to show or hide the edit affordance.
     can_edit = serializers.SerializerMethodField()
     # Staff-only no-show eligibility, decided on the backend with the SAME rule
@@ -417,7 +417,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
         return resolve_requester_email(obj, actor)
 
     def get_payment(self, obj):
-        """Payment amounts and derived state — visible to GSO staff only.
+        """Payment amounts and derived state — visible to GSU staff only.
 
         Internal/campus reservations never carry a payment obligation, so they
         always return ``None``; the feature cannot leak into them through the
@@ -484,10 +484,10 @@ class ReservationListSerializer(serializers.ModelSerializer):
         return eligible
 
     def get_gso_routing_letter_available(self, obj):
-        from reservations.services.routing_letters import GSO
+        from reservations.services.routing_letters import GSU
 
         return (
-            self._routing_letter_kind_available(obj, GSO)
+            self._routing_letter_kind_available(obj, GSU)
             if self._routing_letter_staff()
             else False
         )
@@ -631,7 +631,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
         if not (is_staff or is_own):
             data["contact_email"] = ""
             data["contact_phone"] = ""
-            # Fee breakdown is private to the requester and GSO staff.
+            # Fee breakdown is private to the requester and GSU staff.
             data["fees"] = []
             data["estimated_total"] = "0.00"
         # Approval-email delivery state is a staff diagnostic: never shown to
@@ -982,7 +982,7 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     # Optional contact mobile number. Deliberately lenient (any value up to 20
     # characters): the requester UI enforces Philippine mobile format, and
-    # legacy/GSO-staff-created reservations may legitimately omit it.
+    # legacy/GSU-staff-created reservations may legitimately omit it.
     contact_phone = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -1117,7 +1117,7 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
         if selected_organization_id is not None:
             if not is_staff:
                 raise serializers.ValidationError(
-                    {"organization_id": "Only GSO staff can select an organization for a reservation."}
+                    {"organization_id": "Only GSU staff can select an organization for a reservation."}
                 )
             requester_type = attrs.get(
                 "requester_type", Reservation.RequesterType.CAMPUS
@@ -1232,9 +1232,9 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
             attrs.pop("approval_letter_image", None)
             if is_staff:
                 # Reservation on behalf of an organization without an account
-                # — unchanged behavior for GSO staff. ``contact_email`` is no
+                # — unchanged behavior for GSU staff. ``contact_email`` is no
                 # longer required: the form does not collect it (email
-                # notifications are removed from GSO RESERVE) and the model
+                # notifications are removed from GSU RESERVE) and the model
                 # field allows blank.
                 if not (attrs.get("organization") or "").strip():
                     raise serializers.ValidationError(
@@ -1274,7 +1274,7 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
                 raise serializers.ValidationError(
                     {
                         "requester_type": (
-                            "Only GSO staff can create an external reservation on "
+                            "Only GSU staff can create an external reservation on "
                             "another organization's behalf through the authenticated "
                             "endpoint. External requesters should use the public "
                             "reservation form."
@@ -1297,7 +1297,7 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
             elif requester_id:
                 if not (user and user.is_gso_staff):
                     raise serializers.ValidationError(
-                        {"requester_id": "Only GSO staff can create reservations for other users."}
+                        {"requester_id": "Only GSU staff can create reservations for other users."}
                     )
                 try:
                     target = User.objects.get(pk=requester_id)
@@ -1451,7 +1451,7 @@ class ReservationResubmitSerializer(
 ):
     """Requester-side revision of a reservation that is awaiting review.
 
-    Drives the ``resubmit`` action: the owner (or GSO staff) edits the event
+    Drives the ``resubmit`` action: the owner (or GSU staff) edits the event
     details, schedule, and resources of a PENDING reservation — the state a
     reservation is in after an administrator requested changes — and it is
     revalidated exactly like a fresh submission (required fields, time rules,

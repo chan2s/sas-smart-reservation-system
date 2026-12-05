@@ -1,5 +1,5 @@
 {% autoescape off %}
-GSO RESERVE - Reschedule request received
+GSU RESERVE - Reschedule request received
 
 Your email address was verified and your reschedule request for reservation {{ reservation_id }} is now awaiting administrator review.
 

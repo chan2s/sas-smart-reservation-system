@@ -5,7 +5,6 @@ import {
   ChevronDown,
   LogOut,
   Menu,
-  Search,
   X,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -28,7 +27,7 @@ import {
 
 export function Brand() {
   return (
-    <Link to="/" className="min-w-0 rounded-lg focus-ring" aria-label="GSO Reserve home">
+    <Link to="/" className="min-w-0 rounded-lg focus-ring" aria-label="GSU Reserve home">
       <BrandMark onDark />
     </Link>
   )
@@ -73,7 +72,7 @@ export function PillNavigation({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
-// Header actions: search, notifications, user menu
+// Header actions: notifications, user menu
 // ---------------------------------------------------------------------------
 
 function HeaderActions() {
@@ -84,27 +83,6 @@ function HeaderActions() {
 
   return (
     <div className="col-start-3 flex min-w-0 items-center justify-end gap-1 sm:gap-1.5">
-      {/* Compact search field — never wide enough to push the pill off-center */}
-      <div className="relative hidden 2xl:block">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/50"
-          aria-hidden
-        />
-        <input
-          type="search"
-          placeholder="Search…"
-          className="h-9 w-44 rounded-xl border border-white/15 bg-white/5 pl-9 pr-4 text-sm text-white placeholder:text-white/50 transition-colors duration-150 hover:border-white/30 focus:w-56 focus:border-brand focus:bg-white/10 focus:outline-none focus:ring-4 focus:ring-brand/20"
-        />
-      </div>
-      <button
-        type="button"
-        onClick={() => navigate('/reservations')}
-        className="flex size-9 items-center justify-center rounded-xl text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white 2xl:hidden"
-        aria-label="Search reservations, facilities, equipment"
-      >
-        <Search className="size-5" aria-hidden />
-      </button>
-
       {/* Notifications */}
       <Dropdown
         align="right"
@@ -143,9 +121,9 @@ function HeaderActions() {
               </span>
               <span className="block text-[11px] text-white/60">
                 {user?.role === 'ADMIN'
-                  ? 'GSO Administrator'
+                  ? 'GSU Administrator'
                   : user?.role === 'STAFF'
-                    ? 'GSO Staff'
+                    ? 'GSU Staff'
                     : user?.organization_ref?.display_name ||
                         user?.organization_ref?.organization_name ||
                         user?.affiliation_label ||
@@ -165,9 +143,9 @@ function HeaderActions() {
               </p>
               <p className="text-xs text-muted">
                 {user?.role === 'ADMIN'
-                  ? 'GSO Administrator'
+                  ? 'GSU Administrator'
                   : user?.role === 'STAFF'
-                    ? 'GSO Staff'
+                    ? 'GSU Staff'
                     : user?.organization_ref?.display_name ||
                         user?.organization_ref?.organization_name ||
                         user?.affiliation_label ||

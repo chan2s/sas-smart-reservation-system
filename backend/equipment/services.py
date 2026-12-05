@@ -225,9 +225,8 @@ def equipment_availability(equipment, request=None):
     ``available`` is schedule-aware: pass ``date``/``start``/``end`` query
     params to compute availability during a specific window.
 
-    Without date params, the at-a-glance view counts ALL active reservations
-    across all dates (not just today's), because the inventory summary needs to
-    show total committed inventory for planning purposes.
+    Without date params, the at-a-glance view reflects today's schedule. Future
+    reservations on separate dates do not reduce today's available quantity.
 
     An item-level status of MAINTENANCE/UNAVAILABLE/RETIRED (or an archived
     item) takes the whole line out of service: available = 0 regardless of
@@ -238,8 +237,8 @@ def equipment_availability(equipment, request=None):
     end = request.query_params.get("end") if request else None
 
     maintenance = _open_maintenance_quantities().get(equipment.id, 0)
-    # At-a-glance: count all active reservations; window-specific: count overlaps
-    reserved = _reserved_quantities(date_str, start, end, include_all_dates=True).get(equipment.id, 0)
+    # At-a-glance: count today's schedule; window-specific: count overlapping reservations.
+    reserved = _reserved_quantities(date_str, start, end).get(equipment.id, 0)
 
     if not equipment.is_active or equipment.status != Equipment.Status.AVAILABLE:
         available = 0
@@ -322,15 +321,17 @@ def equipment_stats(request=None) -> dict:
     display them with distinct terminology (e.g. "Equipment Types" vs
     "Total Units").
 
-    Reserved counts reflect ALL active reservations across all dates, because
-    the inventory summary shows total committed inventory, not just today's
-    commitments. For date-specific availability, use the per-equipment
-    availability endpoint with date/start/end params.
+    Availability and reserved counts reflect today's schedule. Adding
+    reservations from non-overlapping future dates together can exceed the
+    physical inventory and incorrectly make every unit appear unavailable.
+    For a particular reservation window, use the per-equipment availability
+    endpoint with date/start/end params.
     """
     equipments = list(Equipment.objects.filter(is_active=True))
     maintenance_map = _open_maintenance_quantities()
-    # Count ALL active reservations across all dates for inventory planning
-    reserved_map = _reserved_quantities(include_all_dates=True)
+    # The equipment page is an at-a-glance view; only today's schedule can
+    # reduce today's available units. Future windows are evaluated separately.
+    reserved_map = _reserved_quantities()
 
     equipment_types = len(equipments)
     total_units = sum(e.total_quantity for e in equipments)

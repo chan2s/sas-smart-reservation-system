@@ -3,15 +3,14 @@ import { Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { FacilityType } from '@/lib/types'
 
-// Calm pastel gradients keyed by facility type — used until real photos
-// are uploaded through the admin/API.
-const gradients: Record<FacilityType, string> = {
-  GYMNASIUM: 'from-blob-emerald/70 to-blob-blue/60',
-  CAFETERIA: 'from-blob-amber/70 to-blob-indigo/50',
-  AVR: 'from-blob-indigo/70 to-blob-blue/50',
-  MULTI_PURPOSE: 'from-blob-blue/70 to-blob-emerald/40',
-  OUTDOOR: 'from-blob-emerald/50 to-blob-amber/40',
-  OTHER: 'from-blob-indigo/40 to-blob-blue/40',
+// Solid, type-based neutral backgrounds used until real facility photos exist.
+const backgrounds: Record<FacilityType, string> = {
+  GYMNASIUM: 'bg-slate-800',
+  CAFETERIA: 'bg-stone-700',
+  AVR: 'bg-indigo-950',
+  MULTI_PURPOSE: 'bg-blue-950',
+  OUTDOOR: 'bg-emerald-950',
+  OTHER: 'bg-slate-700',
 }
 
 export function FacilityImage({
@@ -62,8 +61,8 @@ export function FacilityImage({
       role="img"
       aria-label={alt ?? `${name} facility`}
       className={cn(
-        'relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-br',
-        gradients[facilityType] ?? gradients.OTHER,
+        'relative flex h-full w-full items-center justify-center overflow-hidden',
+        backgrounds[facilityType] ?? backgrounds.OTHER,
         rounded,
         className,
       )}

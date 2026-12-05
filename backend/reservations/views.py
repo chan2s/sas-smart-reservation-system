@@ -101,7 +101,7 @@ def _record_rebook_lineage(request, reservation):
 def _trusted_requester_type(request, requested) -> str:
     """Decide the pricing context from trusted data, never a client flag.
 
-    External-organization pricing applies to GSO staff (who create external
+    External-organization pricing applies to GSU staff (who create external
     reservations on an organization's behalf) and to members of an approved
     external organization booking for their own organization. Everyone else
     is treated as an internal campus requester, whose reservations are free.
@@ -693,7 +693,7 @@ def public_reservation_upload_approval_letter(request):
     The lookup stays limited to guest reservations, so account-owned
     reservations can never be modified through this public endpoint.
     The document is optional; uploading one later does not bypass the existing
-    GSO approval workflow.
+    GSU approval workflow.
     """
     data = request.data if hasattr(request.data, "get") else {}
     reference = str(data.get("reservation_id", "")).strip().upper()
@@ -746,7 +746,7 @@ def public_reservation_upload_approval_letter(request):
 @api_view(["GET"])
 @permission_classes([IsGsoStaff])
 def reservation_approval_letter_image(request, pk):
-    """Stream a requester-uploaded image only to authorized GSO staff."""
+    """Stream a requester-uploaded image only to authorized GSU staff."""
     reservation = Reservation.objects.filter(pk=pk).first()
     if reservation is None or not reservation.has_approval_letter_document:
         return Response({"detail": "Approval letter image not found."}, status=404)
@@ -1263,7 +1263,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             ReservationEvent.EventType.CREATED,
             actor=request.user,
             message=(
-                "Reservation created by GSO administrator."
+                "Reservation created by GSU administrator."
                 if request.user.is_gso_staff
                 else "Reservation submitted for approval."
             ),
@@ -1588,7 +1588,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             or not reservation.generated_approval_pdf
         ):
             return Response({"detail": "Approval document is unavailable."}, status=404)
-        filename = f"GSO-RESERVE-APPROVAL-{reservation.reservation_id}.pdf"
+        filename = f"GSU-RESERVE-APPROVAL-{reservation.reservation_id}.pdf"
         response = FileResponse(reservation.generated_approval_pdf.open("rb"), content_type="application/pdf")
         disposition = "inline" if request.query_params.get("preview") == "1" and request.user.is_gso_staff else "attachment"
         response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
@@ -1605,7 +1605,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def approval_document_docx(self, request, pk=None):
         reservation = self.get_object()
         if not request.user.is_gso_staff:
-            return Response({"detail": "Only GSO staff can download the DOCX source."}, status=403)
+            return Response({"detail": "Only GSU staff can download the DOCX source."}, status=403)
         if (
             reservation.requester_type != Reservation.RequesterType.EXTERNAL
             or reservation.status != Reservation.Status.APPROVED
@@ -1613,7 +1613,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             or not reservation.generated_approval_docx
         ):
             return Response({"detail": "Approval document is unavailable."}, status=404)
-        filename = f"GSO-RESERVE-APPROVAL-{reservation.reservation_id}.docx"
+        filename = f"GSU-RESERVE-APPROVAL-{reservation.reservation_id}.docx"
         response = FileResponse(
             reservation.generated_approval_docx.open("rb"),
             content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1632,8 +1632,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def routing_letter(self, request, pk=None):
         """Preview/download of an equipment routing letter.
 
-        ``?kind=gso`` returns GSO's request to use the sound system and
-        ``?kind=cas`` returns the request to use the LED wall. GSO staff may
+        ``?kind=gso`` returns GSU's request to use the sound system and
+        ``?kind=cas`` returns the request to use the LED wall. GSU staff may
         open both: generation is automatic, and a missing or outdated copy is
         produced here from the current reservation and equipment data.
 
@@ -1652,13 +1652,13 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Routing letter is unavailable."}, status=404)
         from reservations.services.routing_letters import (
             CAS,
-            GSO,
+            GSU,
             LETTER_KINDS,
             RoutingLetterUnavailable,
             ensure_routing_letters,
         )
 
-        kind = (request.query_params.get("kind") or GSO).strip().lower()
+        kind = (request.query_params.get("kind") or GSU).strip().lower()
         if kind not in LETTER_KINDS:
             return Response(
                 {"detail": "Routing letter kind must be 'gso' or 'cas'."},
@@ -1688,14 +1688,16 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Routing letter is unavailable."}, status=404)
         field_name = (
             "generated_gso_routing_letter_pdf"
-            if kind == GSO
+            if kind == GSU
             else "generated_cas_routing_letter_pdf"
         )
         pdf = getattr(reservation, field_name)
         if not pdf:
             return Response({"detail": "Routing letter is unavailable."}, status=404)
         filename = (
-            f"GSO-RESERVE-{kind.upper()}-ROUTING-{reservation.reservation_id}.pdf"
+            "GSU-RESERVE-{}-ROUTING-{}.pdf".format(
+                "GSU" if kind == GSU else kind.upper(), reservation.reservation_id
+            )
         )
         response = FileResponse(pdf.open("rb"), content_type="application/pdf")
         disposition = "inline" if request.query_params.get("preview") == "1" else "attachment"
@@ -1922,7 +1924,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         elif email_error == "configuration":
             detail = (
                 "Revision request recorded, but email is not configured on the "
-                "server. Please contact the GSO Office."
+                "server. Please contact the GSU Office."
             )
         else:
             detail = (
@@ -2174,7 +2176,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     reservation.requester,
                     Notification.Type.RESERVATION,
                     "Reservation updated",
-                    f"{reservation.reservation_id} was updated and returned to the GSO review queue.",
+                    f"{reservation.reservation_id} was updated and returned to the GSU review queue.",
                     f"/reservations/{reservation.pk}",
                     event_key=f"reservation:{reservation.pk}:verified-edit:{verification.pk}",
                 )
@@ -2208,7 +2210,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             )
             if not request.user.is_gso_staff:
                 return Response(
-                    {"detail": "Only authorized GSO staff can use direct reservation editing."},
+                    {"detail": "Only authorized GSU staff can use direct reservation editing."},
                     status=status.HTTP_403_FORBIDDEN,
                 )
             if reservation.status != Reservation.Status.PENDING:
@@ -2285,7 +2287,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def check_in(self, request, pk=None):
         """Check a reservation in.
 
-        Authorization: the reservation owner or GSO staff.
+        Authorization: the reservation owner or GSU staff.
 
         Time policy: check-in opens 3 hours before the event start. Anyone
         may check in once the window is open. Before it opens, only an

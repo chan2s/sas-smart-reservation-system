@@ -42,7 +42,7 @@ class FacilityListPage extends ConsumerWidget {
           empty: const EmptyState(
             icon: Icons.apartment_outlined,
             title: 'No facilities published',
-            message: 'Facilities configured by GSO will appear here.',
+            message: 'Facilities configured by GSU will appear here.',
           ),
           builder: (list) => RefreshIndicator(
             onRefresh: () async {

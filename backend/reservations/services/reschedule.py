@@ -188,9 +188,9 @@ def _refresh_routing_letters(reservation_id):
 
 
 def _review_guard(reschedule_request, actor):
-    """Only GSO staff may decide a request, and never their own."""
+    """Only GSU staff may decide a request, and never their own."""
     if not getattr(actor, "is_gso_staff", False):
-        raise PermissionDenied("Only GSO staff can review reschedule requests.")
+        raise PermissionDenied("Only GSU staff can review reschedule requests.")
     if reschedule_request.reservation.requester_id is not None:
         if reschedule_request.reservation.requester_id == actor.id:
             raise PermissionDenied(
@@ -442,7 +442,7 @@ def request_more_information(reschedule_request, actor, message):
             reservation.requester,
             Notification.Type.RESERVATION,
             "More information needed",
-            f"GSO staff need more information about the reschedule request for "
+            f"GSU staff need more information about the reschedule request for "
             f"{reservation.event_name}: {message}",
             _reservation_link(reservation),
             event_key=f"reservation-event:{event.pk}:reschedule-info",

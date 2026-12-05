@@ -88,7 +88,7 @@ class MyAffiliationView(generics.GenericAPIView):
 
         # Once attached to an EXTERNAL organization, a user cannot
         # re-affiliate themselves out of the external restrictions (that would
-        # be a way to bypass the Pending/Rejected/Suspended block). Only GSO
+        # be a way to bypass the Pending/Rejected/Suspended block). Only GSU
         # staff may move a user off an external organization. An internal
         # organization link is a normal managed selection and may be changed.
         if (
@@ -101,7 +101,7 @@ class MyAffiliationView(generics.GenericAPIView):
                 {
                     "detail": (
                         "Your account is linked to an external organization. "
-                        "Contact the GSO Office to change your affiliation."
+                        "Contact the GSU Office to change your affiliation."
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -117,7 +117,7 @@ class MyAffiliationView(generics.GenericAPIView):
                     return Response(
                         {
                             "detail": (
-                                "Your organization is suspended. Contact the GSO "
+                                "Your organization is suspended. Contact the GSU "
                                 "Office to reactivate it."
                             )
                         },
@@ -324,7 +324,7 @@ class OrganizationUpdateView(generics.UpdateAPIView):
             object_type="organization",
             object_id=organization.pk,
             object_repr=str(organization),
-            detail="Organization details edited by GSO staff",
+            detail="Organization details edited by GSU staff",
             request=self.request,
         )
 

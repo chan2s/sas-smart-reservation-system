@@ -36,10 +36,10 @@ export function OfflineBanner() {
 
   const heading = !online
     ? browserOnline
-      ? "Can't reach GSO RESERVE — showing saved information."
+      ? "Can't reach GSU RESERVE — showing saved information."
       : "You're offline — showing saved information."
     : syncing
-      ? 'Synchronizing saved changes with GSO RESERVE…'
+      ? 'Synchronizing saved changes with GSU RESERVE…'
       : failedCount > 0
         ? `${failedCount} saved change${failedCount === 1 ? '' : 's'} could not be synchronized.`
         : `${pendingCount} saved change${pendingCount === 1 ? '' : 's'} waiting to synchronize.`

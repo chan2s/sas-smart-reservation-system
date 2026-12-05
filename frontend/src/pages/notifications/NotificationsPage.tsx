@@ -41,7 +41,7 @@ export function NotificationsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        eyebrow="GSO Notifications"
+        eyebrow="GSU Notifications"
         title="Notifications"
         description="Reservation, facility, equipment, and administrator alert updates."
         actions={

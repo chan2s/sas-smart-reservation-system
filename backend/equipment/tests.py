@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, time, timedelta
 from io import BytesIO
 
 import threading
@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, close_old_connections, transaction
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCasefrom django.utils import timezone
 from PIL import Image as PilImage
 from rest_framework.test import APIClient
 
@@ -92,7 +92,7 @@ class EquipmentManagementApiTests(TestCase):
             category=self.category,
             total_quantity=8,
             unit="unit",
-            asset_code="GSO-MIC-001",
+            asset_code="GSU-MIC-001",
         )
         self.facility = Facility.objects.create(
             name="AVR", facility_type=Facility.FacilityType.AVR, capacity=50
@@ -113,8 +113,8 @@ class EquipmentManagementApiTests(TestCase):
             unit="set",
             condition="GOOD",
             status="AVAILABLE",
-            storage_location="GSO Storage Room",
-            asset_code="GSO-AUD-001",
+            storage_location="GSU Storage Room",
+            asset_code="GSU-AUD-001",
             notes="Includes speakers, amplifier and cables.",
         )
         payload.update(overrides)
@@ -162,7 +162,7 @@ class EquipmentManagementApiTests(TestCase):
         self.assertEqual(body["status"], "AVAILABLE")
         self.assertEqual(body["status_label"], "Available")
         self.assertEqual(body["unit"], "set")
-        self.assertEqual(body["asset_code"], "GSO-AUD-001")
+        self.assertEqual(body["asset_code"], "GSU-AUD-001")
         self.assertEqual(body["availability"]["total"], 4)
         self.assertEqual(body["availability"]["available"], 4)
 
@@ -708,7 +708,7 @@ class EquipmentManagementApiTests(TestCase):
         stats = equipment_stats()
         self.assertEqual(stats["total_units"], initial_total + 10)
         self.assertEqual(stats["available_units"], initial_total + 7)  # 10 - 3
-        self.assertEqual(stats["reserved_units"], 3)
+        self.assertEqual(stats["reserved_units"], 3)    def test_future_reservations_do_not_reduce_today_availability(self):        """At-a-glance inventory uses today's schedule, not every future date."""        eq = Equipment.objects.create(            name="Sound System",            category=self.category,            total_quantity=10,            unit="units",        )        reservation = Reservation.objects.create(            event_name="Future Event",            facility=self.facility,            date=timezone.localdate() + timedelta(days=1),            start_time=time(10, 0),            end_time=time(12, 0),            status=Reservation.Status.APPROVED,            requester=self.requester,        )        ReservationItem.objects.create(            reservation=reservation,            equipment=eq,            quantity=10,        )        stats = equipment_stats()        availability = equipment_availability(eq)        self.assertEqual(stats["reserved_units"], 0)        self.assertEqual(availability["reserved"], 0)        self.assertEqual(availability["available"], 10)
 
     def test_pending_reservation_does_not_block_inventory(self):
         """Pending reservations should NOT block inventory."""
@@ -1654,8 +1654,8 @@ class EquipmentGalleryApiTests(TestCase):
                 "unit": "unit",
                 "condition": "GOOD",
                 "status": "AVAILABLE",
-                "storage_location": "GSO Storage Room",
-                "asset_code": "GSO-SGN-001",
+                "storage_location": "GSU Storage Room",
+                "asset_code": "GSU-SGN-001",
                 "notes": "",
             },
             format="multipart",
@@ -1690,8 +1690,8 @@ class EquipmentGalleryApiTests(TestCase):
                 "unit": "unit",
                 "condition": "GOOD",
                 "status": "AVAILABLE",
-                "storage_location": "GSO Storage Room",
-                "asset_code": "GSO-SGN-001",
+                "storage_location": "GSU Storage Room",
+                "asset_code": "GSU-SGN-001",
                 "notes": "Only notes changed",
             },
             format="multipart",
@@ -1774,7 +1774,7 @@ class EquipmentGalleryApiTests(TestCase):
 
 class EquipmentPriceApiTests(TestCase):
     """The admin-configured equipment price: exposed through the existing
-    equipment API, writable only by GSO staff, never negative, and consumed
+    equipment API, writable only by GSU staff, never negative, and consumed
     by reservation pricing."""
 
     def setUp(self):
@@ -1955,7 +1955,7 @@ class EquipmentIssueReportApiTests(TestCase):
             name="Extension Cord (50 ft)",
             category=self.category,
             total_quantity=4,
-            asset_code="GSO-PWR-011",
+            asset_code="GSU-PWR-011",
         )
 
     def _auth(self, user):

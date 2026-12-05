@@ -3,16 +3,8 @@ import { ArrowLeft, Building2 } from 'lucide-react'
 
 export function NotFoundPage() {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-soft px-6 text-center">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div className="absolute -right-40 -top-40 size-[440px] rounded-full bg-blob-indigo/40 blur-3xl" />
-        <div className="absolute -bottom-48 -left-32 size-[400px] rounded-full bg-blob-blue/30 blur-3xl" />
-      </div>
-
-      <div className="relative z-10">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-soft px-6 text-center">
+      <div>
         <span className="flex size-14 items-center justify-center rounded-2xl bg-brand text-white shadow-card-hover">
           <Building2 className="size-6" aria-hidden />
         </span>

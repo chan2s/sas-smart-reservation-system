@@ -915,7 +915,7 @@ export function ReservationWizardPage() {
             toResubmitPayload(draft, { items: itemsList }),
           )
           clearDraft(publicFlow)
-          toast('Reservation updated and returned to the GSO review queue.')
+          toast('Reservation updated and returned to the GSU review queue.')
           navigate(`/reservations/${reservation.id}`)
         } catch (error) {
           if (error instanceof ApiError && error.status === 409 && error.data) {
@@ -1053,7 +1053,7 @@ export function ReservationWizardPage() {
         await queryClient.invalidateQueries({ queryKey: ['reservations'] })
       }
       setEditOTPSuccess(true)
-      toast('Reservation updated and returned to the GSO review queue.')
+      toast('Reservation updated and returned to the GSU review queue.')
     } catch (error) {
       setEditOTPError(validationMessage(error, 'Unable to verify this code. Please try again.'))
     } finally {
@@ -1105,8 +1105,8 @@ export function ReservationWizardPage() {
             Saved on this device
           </h1>
           <p className="mx-auto mt-2 max-w-md text-[15px] text-body">
-            GSO RESERVE is unreachable, so this request has not been submitted yet. It will
-            synchronize automatically when the server is available, and GSO will then review it.
+            GSU RESERVE is unreachable, so this request has not been submitted yet. It will
+            synchronize automatically when the server is available, and GSU will then review it.
             Nothing is approved and the slot is not reserved until the server confirms it.
           </p>
           <p className="mx-auto mt-3 max-w-md text-sm text-status-pending">
@@ -1154,8 +1154,8 @@ export function ReservationWizardPage() {
             {approved
               ? 'Your reservation has been automatically approved and confirmed. A confirmation email will be sent to your registered email address.'
               : publicFlow
-                ? 'Your request has been submitted for GSO review. Keep your reservation ID for your records.'
-                : 'Your reservation has been submitted for approval. A confirmation email will be sent to your registered email address, and you will be notified once GSO reviews it.'}
+                ? 'Your request has been submitted for GSU review. Keep your reservation ID for your records.'
+                : 'Your reservation has been submitted for approval. A confirmation email will be sent to your registered email address, and you will be notified once GSU reviews it.'}
           </p>
           <div className="mt-4 flex justify-center">
             {approved ? (
@@ -1194,7 +1194,7 @@ export function ReservationWizardPage() {
             submitted.approval_document_status === 'AWAITING' && (
               <p role="status" className="mx-auto mt-4 max-w-lg rounded-xl border border-slate-200 bg-soft/60 p-4 text-left text-sm leading-6 text-body">
                 Your signed event approval letter is optional and can be uploaded whenever it becomes
-                available. Your reservation is already in the GSO review queue — the letter does not
+                available. Your reservation is already in the GSU review queue — the letter does not
                 delay review. Add it from the{' '}
                 <Link
                   to={`/track-reservation?reservation_id=${encodeURIComponent(submitted.reservation_id)}`}
@@ -1229,7 +1229,7 @@ export function ReservationWizardPage() {
           <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             {!publicFlow && <Button onClick={() => navigate(`/reservations/${submitted.id}`)}>View reservation</Button>}
             <Button variant="outline" onClick={() => navigate(publicFlow ? '/' : '/reservations')}>
-              {publicFlow ? 'Return to GSO Reserve' : 'Back to reservations'}
+              {publicFlow ? 'Return to GSU Reserve' : 'Back to reservations'}
             </Button>
           </div>
         </Card>
@@ -1255,7 +1255,7 @@ export function ReservationWizardPage() {
               <CheckCircle2 className="mx-auto size-10 text-status-available" aria-hidden />
               <h1 className="mt-4 text-xl font-semibold text-ink">Reservation updated</h1>
               <p className="mt-2 text-sm text-body">
-                Your changes were verified and returned to the GSO review queue.
+                Your changes were verified and returned to the GSU review queue.
               </p>
             </div>
           ) : (
@@ -1347,8 +1347,8 @@ export function ReservationWizardPage() {
         <p className="mt-1.5 text-[15px] text-body">
           {isEditing
             ? isStaff && !publicEditReference
-              ? 'Adjust the details below and save. Changes are validated and returned to the GSO review queue.'
-              : 'Adjust the details below. We will email you a code and apply the changes after verification; the reservation remains subject to GSO review.'
+              ? 'Adjust the details below and save. Changes are validated and returned to the GSU review queue.'
+              : 'Adjust the details below. We will email you a code and apply the changes after verification; the reservation remains subject to GSU review.'
             : isRebook
               ? 'This creates a new reservation that still needs approval. Choose a new date and time — the expired reservation is kept unchanged for history.'
               : 'Reserve a facility and the resources you need for your event.'}

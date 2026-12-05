@@ -38,7 +38,7 @@ export function FacilityImageCarousel({
   images: string[]
   /** Facility name, used in the accessible labels. */
   name: string
-  /** Drives the placeholder gradient when there are no images. */
+  /** Selects a solid placeholder color when there are no images. */
   facilityType: FacilityType
   /** Extra classes for the root (the caller's wrapper supplies the height). */
   className?: string

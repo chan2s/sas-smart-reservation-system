@@ -72,7 +72,7 @@ FACILITIES = [
         "built_in_seats": 300,
         "built_ins": ["tables"],
         "rules": [
-            "Outside catering requires prior coordination with GSO",
+            "Outside catering requires prior coordination with GSU",
             "Tables and chairs must be rearranged back to default layout",
             "Waste segregation is strictly enforced",
         ],
@@ -142,10 +142,10 @@ class Command(BaseCommand):
                 username="admin",
                 email="admin@school.edu",
                 password="admin1234",
-                first_name="GSO",
+                first_name="GSU",
                 last_name="Administrator",
                 role=User.Role.ADMIN,
-                organization="GSO Office",
+                organization="GSU Office",
             )
             self.stdout.write("  + admin (Administrator)")
         if not User.objects.filter(username="staff").exists():
@@ -153,12 +153,12 @@ class Command(BaseCommand):
                 username="staff",
                 email="staff@school.edu",
                 password="staff1234",
-                first_name="GSO",
+                first_name="GSU",
                 last_name="Staff",
                 role=User.Role.STAFF,
-                organization="GSO Office",
+                organization="GSU Office",
             )
-            self.stdout.write("  + staff (GSO Staff)")
+            self.stdout.write("  + staff (GSU Staff)")
         if not User.objects.filter(username="requester").exists():
             User.objects.create_user(
                 username="requester",

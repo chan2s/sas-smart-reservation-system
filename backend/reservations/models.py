@@ -121,7 +121,7 @@ class PricingRule(models.Model):
     """One staff-editable official rental rate for the unified catalog.
 
     Prices used to be invisible to the codebase; keeping them here means the
-    GSO Office can change a rate in Django admin without touching any source
+    GSU Office can change a rate in Django admin without touching any source
     code or the frontend. One row describes one chargeable thing:
 
     * ``FACILITY`` — a flat fee for a facility *type* (e.g. Gymnasium
@@ -589,7 +589,7 @@ class Reservation(models.Model):
     # internal reservations. They have no workflow status of their own: these
     # fields only remember the last generated PDFs so the same files can be
     # previewed, downloaded, and printed repeatedly without creating duplicates.
-    # GSO requests permission to use the sound system; CAS requests permission
+    # GSU requests permission to use the sound system; CAS requests permission
     # to use the LED wall. One reservation may need both separate documents.
     generated_gso_routing_letter_pdf = models.FileField(
         upload_to=routing_letter_upload_path, blank=True
@@ -597,7 +597,7 @@ class Reservation(models.Model):
     generated_gso_routing_letter_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text="When the current GSO routing letter PDF was last generated successfully.",
+        help_text="When the current GSU routing letter PDF was last generated successfully.",
     )
     generated_cas_routing_letter_pdf = models.FileField(
         upload_to=routing_letter_upload_path, blank=True
@@ -838,7 +838,7 @@ class Reservation(models.Model):
         being processed. Reservations keep the historical
         ``approval_letter_required`` flag for backward compatibility, but it no
         longer enforces anything; a pending document can still be uploaded later
-        and the GSO review/approval workflow is unchanged.
+        and the GSU review/approval workflow is unchanged.
         """
         return False
 
@@ -878,7 +878,7 @@ class Reservation(models.Model):
 
     def _next_reservation_id(self) -> str:
         year = self.date.year if self.date else None
-        prefix = f"GSO-{year}" if year else "GSO"
+        prefix = f"GSU-{year}" if year else "GSU"
         last = (
             Reservation.objects.filter(reservation_id__startswith=prefix)
             .order_by("-reservation_id")

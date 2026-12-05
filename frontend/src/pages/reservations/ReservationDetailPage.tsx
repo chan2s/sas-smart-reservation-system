@@ -421,7 +421,7 @@ export function ReservationDetailPage() {
     try {
       await api.downloadFile(
         endpoints.approvalDocument(current.id),
-        `GSO-RESERVE-APPROVAL-${current.reservation_id}.pdf`,
+        `GSU-RESERVE-APPROVAL-${current.reservation_id}.pdf`,
       )
     } catch (error) {
       toast(error instanceof ApiError ? error.message : 'Could not download the approval letter.', 'error')
@@ -448,7 +448,7 @@ export function ReservationDetailPage() {
     try {
       await api.downloadFile(
         endpoints.routingLetter(current.id, kind),
-        `GSO-RESERVE-${kind.toUpperCase()}-ROUTING-${current.reservation_id}.pdf`,
+        `GSU-RESERVE-${kind === 'gso' ? 'GSU' : kind.toUpperCase()}-ROUTING-${current.reservation_id}.pdf`,
       )
     } catch (error) {
       toast(error instanceof ApiError ? error.message : 'Could not download the routing letter.', 'error')
@@ -522,7 +522,7 @@ export function ReservationDetailPage() {
   const routingLetters = [
     {
       kind: 'gso' as const,
-      title: 'GSO Routing Letter',
+      title: 'GSU Routing Letter',
       description: 'Permission to use the Sound System',
       available: reservation.gso_routing_letter_available,
       generatedAt: reservation.gso_routing_letter_generated_at,
@@ -1465,7 +1465,7 @@ export function ReservationDetailPage() {
                             {reservation.approval_docx_available && (
                               <Button variant="outline" size="sm" icon={<FileText className="size-4" aria-hidden />} onClick={() => void api.downloadFile(
                                 endpoints.approvalDocumentDocx(reservation.id),
-                                `GSO-RESERVE-APPROVAL-${reservation.reservation_id}.docx`,
+                                `GSU-RESERVE-APPROVAL-${reservation.reservation_id}.docx`,
                               ).catch(() => toast('Could not download the DOCX file.', 'error'))}>
                                 Download DOCX
                               </Button>

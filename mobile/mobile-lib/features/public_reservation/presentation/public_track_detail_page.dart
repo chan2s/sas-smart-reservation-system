@@ -211,7 +211,7 @@ class _PublicTrackDetailPageState extends ConsumerState<PublicTrackDetailPage> {
                             ),
                             if (tracking.rescheduleMessage.isNotEmpty)
                               InfoRow(
-                                label: 'GSO message',
+                                label: 'GSU message',
                                 value: tracking.rescheduleMessage,
                               ),
                           ],

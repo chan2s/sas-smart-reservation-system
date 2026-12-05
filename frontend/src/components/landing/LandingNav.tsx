@@ -42,12 +42,14 @@ export function LandingNav({
   activeSection,
   activeTo,
   scrolled,
+  menuOpen = false,
   onOpenMenu,
 }: {
   items?: LandingNavItem[]
   activeSection?: string
   activeTo?: string
   scrolled: boolean
+  menuOpen?: boolean
   onOpenMenu: () => void
 }) {
   return (
@@ -61,16 +63,16 @@ export function LandingNav({
         <nav
           aria-label="Primary"
           className={cn(
-            'flex items-center justify-between gap-3 rounded-2xl border px-4 backdrop-blur-md transition-all duration-300 ease-out sm:px-6',
+            'flex items-center justify-between gap-3 rounded-2xl border px-4 transition-all duration-300 ease-out sm:px-6',
             scrolled
-              ? 'h-16 border-[var(--nav-scrolled-border)] bg-[var(--nav-scrolled-background)] shadow-float backdrop-blur-lg'
+              ? 'h-16 border-[var(--nav-scrolled-border)] bg-[var(--nav-scrolled-background)] shadow-float'
               : 'h-[72px] bg-[var(--nav-background-applied)]',
           )}
         >
           <Link
             to="/"
             className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-faint"
-            aria-label="GSO Reserve — back to top"
+            aria-label="GSU Reserve — back to top"
           >
             <BrandMark onDark />
           </Link>
@@ -140,7 +142,7 @@ export function LandingNav({
               type="button"
               onClick={onOpenMenu}
               aria-label="Open menu"
-              aria-expanded="false"
+              aria-expanded={menuOpen}
               className="ml-1 inline-flex size-9 items-center justify-center rounded-xl text-[var(--nav-foreground)] transition-colors hover:bg-white/10 lg:hidden"
             >
               <Menu className="size-5" aria-hidden />
@@ -184,7 +186,7 @@ export function MobileMenu({
       aria-label="Menu"
     >
       <div
-        className="absolute inset-0 bg-[var(--nav-background)]/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-[var(--nav-background)]/90"
         onClick={onClose}
         aria-hidden
       />

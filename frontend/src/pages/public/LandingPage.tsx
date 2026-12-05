@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useEquipment, useEquipmentStats, useFacilities } from '@/hooks/queries'
-import { getEquipmentImageUrl, facilityPrimaryImageUrl, cn } from '@/lib/utils'
+import { equipmentPrimaryImageUrl, facilityPrimaryImageUrl, cn, pluralizeUnit } from '@/lib/utils'
 import { BrandMark } from '@/components/auth/AuthPanel'
 import { ChatWidget } from '@/components/chatbot/ChatWidget'
 import { LandingNav, MobileMenu } from '@/components/landing/LandingNav'
@@ -26,10 +26,6 @@ gsap.registerPlugin(ScrollTrigger)
 /* ---------------------------------------------------------------------------
    Motion helpers
    --------------------------------------------------------------------------- */
-
-function prefersLightMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-}
 
 function StaggeredHeading({
   lines,
@@ -89,14 +85,12 @@ function StaggeredHeading({
    Content
    --------------------------------------------------------------------------- */
 
-const HERO_BENEFITS = ['Facility reservations', 'Equipment management', 'Real-time availability']
-
 const STEPS = [
   {
     number: '01',
     title: 'Choose your organization',
     description:
-      'Select your organization type, then complete a reservation request without an account.',
+      'Select your organization type and submit a reservation request without creating an account.',
   },
   {
     number: '02',
@@ -117,6 +111,8 @@ const STEPS = [
       'Follow your request through approval, check-in, and completion — all from one place.',
   },
 ]
+
+const HERO_BENEFITS = ['Facility reservations', 'Equipment management', 'Real-time availability']
 
 /* ---------------------------------------------------------------------------
    Landing page
@@ -163,7 +159,7 @@ export function LandingPage() {
     )
     sections.forEach((section) => navObserver.observe(section))
 
-    if (prefersReducedMotion() || prefersLightMotion()) {
+    if (prefersReducedMotion()) {
       return () => navObserver.disconnect()
     }
 
@@ -178,24 +174,6 @@ export function LandingPage() {
             ease: 'none',
             scrollTrigger: {
               trigger: '[data-intro-section]',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
-            },
-          },
-        )
-      }
-
-      const visualMedia = root.querySelector<HTMLElement>('[data-visual-media]')
-      if (visualMedia) {
-        gsap.fromTo(
-          visualMedia,
-          { yPercent: -10 },
-          {
-            yPercent: 10,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '[data-visual-block]',
               start: 'top bottom',
               end: 'bottom top',
               scrub: true,
@@ -256,18 +234,17 @@ export function LandingPage() {
         )
       })
 
-      root.querySelectorAll<HTMLElement>('[data-equipment-card]').forEach((card, index) => {
-        const direction = index % 2 === 0 ? 1 : -1
+      root.querySelectorAll<HTMLElement>('[data-equipment-media]').forEach((media) => {
         gsap.fromTo(
-          card,
-          { x: 48 * direction },
+          media,
+          { yPercent: -5 },
           {
-            x: 0,
+            yPercent: 5,
             ease: 'none',
             scrollTrigger: {
-              trigger: card,
-              start: 'top 95%',
-              end: 'top 55%',
+              trigger: media,
+              start: 'top bottom',
+              end: 'bottom top',
               scrub: true,
             },
           },
@@ -294,23 +271,6 @@ export function LandingPage() {
         )
       }
 
-      const ctaBackground = root.querySelector<HTMLElement>('[data-cta-background]')
-      if (ctaBackground) {
-        gsap.fromTo(
-          ctaBackground,
-          { yPercent: -12 },
-          {
-            yPercent: 12,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '[data-cta-section]',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
-            },
-          },
-        )
-      }
     }, root)
 
     return () => {
@@ -325,12 +285,11 @@ export function LandingPage() {
       <LandingNav
         activeSection={activeSection}
         scrolled={navScrolled}
+        menuOpen={menuOpen}
         onOpenMenu={() => setMenuOpen(true)}
       />
 
-      {/* ===================================================================
-          Hero — cinematic video, controlled editorial typography
-          =================================================================== */}
+      {/* Hero — original video, editorial typography, and reservation actions. */}
       <section
         className="relative flex min-h-[88vh] flex-col overflow-hidden rounded-b-[2rem] bg-navy sm:rounded-b-[3rem]"
         aria-label="Introduction"
@@ -344,18 +303,10 @@ export function LandingPage() {
           className="absolute inset-0 h-full w-full object-cover"
           aria-hidden
         >
-          {/* <source src={heroVideo} type="video/mp4" /> */}
           <source src="https://res.cloudinary.com/ggcgrmaw/video/upload/v1790867012/0625-compressed.mp4" />
         </video>
 
-        <div
-          className="absolute inset-0 bg-gradient-to-r from-navy/95 via-navy/55 to-navy/10"
-          aria-hidden
-        />
-        <div
-          className="absolute inset-0 bg-gradient-to-b from-navy/55 via-navy/10 to-navy/35"
-          aria-hidden
-        />
+        <div className="absolute inset-0 bg-navy/65" aria-hidden />
 
         <div className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 flex-col justify-center px-5 pb-20 pt-32 sm:px-12 sm:pt-36 lg:px-[max(40px,8vw)] lg:pt-40">
           <div className="max-w-[850px]">
@@ -395,7 +346,7 @@ export function LandingPage() {
               </Link>
               <a
                 href="#facilities"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-8 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/20"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/35 bg-white/10 px-8 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20"
               >
                 Explore Facilities
               </a>
@@ -440,7 +391,7 @@ export function LandingPage() {
             </Reveal>
             <Reveal delay={0.16}>
               <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-body">
-                GSO RESERVE brings facility reservations, shared equipment, availability, and
+                GSU RESERVE brings facility reservations, shared equipment, availability, and
                 event planning together in one centralized platform.
               </p>
             </Reveal>
@@ -466,9 +417,9 @@ export function LandingPage() {
               },
               {
                 icon: <ShieldCheck className="size-5" aria-hidden />,
-                title: 'Account-based access',
+                title: 'No requester account required',
                 description:
-                  'Open access — submit a request without creating an account.',
+                  'Campus and external requesters can submit a reservation request without signing in.',
               },
             ].map((item) => (
               <Reveal key={item.title} delay={0.1}>
@@ -485,53 +436,6 @@ export function LandingPage() {
                 </div>
               </Reveal>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===================================================================
-          Large visual block — parallax facility imagery
-          =================================================================== */}
-      <section data-visual-block className="relative overflow-hidden bg-soft pb-28 sm:pb-36 lg:pb-44">
-        <div className="mx-auto max-w-[var(--container-max-wide)] px-5 sm:px-8">
-          <div className="relative h-[46vh] min-h-[340px] overflow-hidden rounded-[2rem] sm:h-[56vh]">
-            {featured?.image ? (
-              <>
-                <div className="absolute inset-0 scale-[1.22]" data-visual-media>
-                  <img
-                    src={getEquipmentImageUrl(featured.image) ?? undefined}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="absolute inset-0 bg-navy/35" aria-hidden />
-              </>
-            ) : (
-              <div className="absolute inset-0 scale-[1.22] bg-navy" data-visual-media>
-                <div
-                  aria-hidden
-                  className="absolute inset-0 opacity-[0.08]"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
-                    backgroundSize: '72px 72px',
-                  }}
-                />
-                <div className="absolute -right-40 -top-40 size-[480px] rounded-full bg-brand/25 blur-3xl" />
-              </div>
-            )}
-            <div className="absolute inset-x-0 bottom-0 p-8 sm:p-12">
-              <p className="max-w-xl text-2xl font-bold leading-snug tracking-tight text-white sm:text-3xl">
-                {featured ? featured.name : 'Campus spaces, ready for your next event.'}
-              </p>
-              {featured?.capacity ? (
-                <p className="mt-2 inline-flex items-center gap-2 text-sm text-white/75">
-                  <Users className="size-4" aria-hidden />
-                  {featured.capacity} capacity
-                </p>
-              ) : null}
-            </div>
           </div>
         </div>
       </section>
@@ -592,10 +496,10 @@ export function LandingPage() {
                         data-clip-reveal
                         className="absolute inset-0 scale-[1.18]"
                       >
-                        {featured.image ? (
+                        {facilityPrimaryImageUrl(featured) ? (
                           <img
-                            src={getEquipmentImageUrl(featured.image) ?? undefined}
-                            alt=""
+                            src={facilityPrimaryImageUrl(featured) ?? undefined}
+                            alt={`${featured.name} facility`}
                             className="h-full w-full object-cover"
                             loading="lazy"
                           />
@@ -606,11 +510,14 @@ export function LandingPage() {
                         )}
                       </div>
                       <div
-                        className="absolute inset-0 bg-gradient-to-t from-navy/60 via-navy/10 to-transparent"
+                        className="absolute inset-0 bg-navy/45"
                         aria-hidden
                       />
                       <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 p-6 sm:p-8">
                         <div>
+                          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
+                            {featured.status_label} <span aria-hidden>·</span> {featured.capacity} capacity
+                          </p>
                           <h3 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                             {featured.name}
                           </h3>
@@ -660,7 +567,7 @@ export function LandingPage() {
                           )}
                         </div>
                         <div
-                          className="absolute inset-0 bg-gradient-to-t from-navy/60 via-navy/10 to-transparent"
+                          className="absolute inset-0 bg-navy/45"
                           aria-hidden
                         />
                         <span
@@ -678,7 +585,7 @@ export function LandingPage() {
                             )}
                             aria-hidden
                           />
-                          {operational ? 'Available' : 'Under maintenance'}
+                          {facility.status_label}
                         </span>
                         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
                           <h3 className="text-xl font-bold tracking-tight text-white">
@@ -688,6 +595,11 @@ export function LandingPage() {
                             <Users className="size-4" aria-hidden />
                             {facility.capacity} capacity
                           </p>
+                          {facility.description && (
+                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-white/75">
+                              {facility.description}
+                            </p>
+                          )}
                         </div>
                       </article>
                     </Link>
@@ -749,13 +661,13 @@ export function LandingPage() {
                     color: 'text-ink',
                   },
                   {
-                    label: 'Available now',
+                    label: 'Available today',
                     value: stats.available_units,
                     color: 'text-status-available',
                     sub: 'units ready to reserve',
                   },
                   {
-                    label: 'Reserved',
+                    label: 'Reserved today',
                     value: stats.reserved_units,
                     color: 'text-status-approved',
                     sub: 'units in current reservations',
@@ -785,25 +697,49 @@ export function LandingPage() {
               Equipment inventory is being prepared — check back soon.
             </p>
           ) : (
-            <ul className="mx-auto mt-14 grid max-w-5xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mx-auto mt-14 grid max-w-6xl gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
               {equipmentItems.map((item) => (
                 <li key={item.id} data-equipment-card>
                   <Link
                     to={`/equipment/${item.id}`}
-                    className="landing-card group flex h-full flex-col p-6"
+                    className="group flex h-full flex-col"
                   >
-                    <span className="flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand transition-colors duration-200 group-hover:bg-brand group-hover:text-white">
-                      <Package className="size-5" aria-hidden />
-                    </span>
-                    <h3 className="mt-5 text-[15px] font-semibold tracking-tight text-ink">
-                      {item.name}
-                    </h3>
-                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-body">
-                      {item.description || item.category.name}
-                    </p>
-                    <p className="mt-auto pt-5 text-sm font-semibold text-status-available">
-                      {item.availability.available} available
-                    </p>
+                    <div className="relative aspect-[4/3] overflow-hidden bg-navy-2">
+                      {equipmentPrimaryImageUrl(item) ? (
+                        <img
+                          data-equipment-media
+                          src={equipmentPrimaryImageUrl(item) ?? undefined}
+                          alt={item.name}
+                          className="absolute inset-0 h-[115%] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-end bg-navy-2 p-5 text-white/70">
+                          <span className="text-xs font-semibold uppercase tracking-[0.18em]">
+                            {item.category.name}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col border-b border-line py-5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand">
+                        {item.category.name}
+                      </p>
+                      <h3 className="mt-2 text-lg font-semibold tracking-tight text-ink transition-colors group-hover:text-brand">
+                        {item.name}
+                      </h3>
+                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-body">
+                        {item.description || 'Available as part of the campus reservation inventory.'}
+                      </p>
+                      <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-5 text-sm">
+                        <span className="font-semibold text-status-available">
+                          {item.availability.available} {pluralizeUnit(item.unit)} available
+                        </span>
+                        <span className="text-muted">
+                          {item.total_quantity} {pluralizeUnit(item.unit)} total
+                        </span>
+                      </div>
+                    </div>
                   </Link>
                 </li>
               ))}
@@ -829,20 +765,20 @@ export function LandingPage() {
             </div>
           </Reveal>
 
-          <ol data-steps-list className="mx-auto mt-16 max-w-4xl">
+          <ol data-steps-list className="mx-auto mt-16 grid max-w-6xl md:grid-cols-4 md:gap-6">
             {STEPS.map((step) => (
               <li
                 key={step.number}
                 data-step
-                className="group grid gap-4 border-t border-line py-10 sm:grid-cols-12 sm:items-baseline sm:gap-8 sm:py-12"
+                className="group border-t border-line py-8 sm:py-10 md:py-7"
               >
-                <span className="text-[2.75rem] font-bold leading-none tracking-tight text-brand/70 tabular-nums transition-colors duration-200 group-hover:text-brand sm:col-span-2">
+                <span className="text-5xl font-semibold leading-none tracking-tight text-brand/70 tabular-nums transition-colors duration-200 group-hover:text-brand">
                   {step.number}
                 </span>
-                <h3 className="text-xl font-bold tracking-tight text-ink sm:col-span-4 sm:text-2xl">
+                <h3 className="mt-7 text-xl font-bold tracking-tight text-ink">
                   {step.title}
                 </h3>
-                <p className="text-[15px] leading-relaxed text-body sm:col-span-6">
+                <p className="mt-3 max-w-[34ch] text-[15px] leading-relaxed text-body">
                   {step.description}
                 </p>
               </li>
@@ -863,15 +799,16 @@ export function LandingPage() {
           </div>
           <div className="max-w-3xl lg:col-span-8">
             <StaggeredHeading
-              lines={['GSO RESERVE, in brief.']}
+              lines={['GSU RESERVE, in brief.']}
               className="text-[clamp(2rem,3.6vw,3rem)] leading-[1.1]"
             />
             <Reveal delay={0.1}>
               <p className="mt-7 text-lg leading-relaxed text-body">
-                GSO RESERVE is a Smart Facility &amp; Resource Reservation System designed to
+                GSU RESERVE is a Smart Facility &amp; Resource Reservation System designed to
                 simplify campus event planning and centralized management of facilities and shared
                 resources. Facilities are physical spaces; resources are the equipment your event
-                depends on — both managed through one secure account.
+                depends on. Public requesters can submit a reservation without creating an account;
+                GSU staff use accounts to review and manage requests.
               </p>
             </Reveal>
             <Reveal delay={0.18}>
@@ -895,7 +832,7 @@ export function LandingPage() {
                 to="/about"
                 className="group mt-8 inline-flex items-center gap-2 text-sm font-semibold text-brand transition-colors hover:text-brand-dark"
               >
-                More about GSO RESERVE
+                More about GSU RESERVE
                 <ArrowRight
                   className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
                   aria-hidden
@@ -909,17 +846,8 @@ export function LandingPage() {
       {/* ===================================================================
           Final CTA — dark cinematic
           =================================================================== */}
-      <section data-cta-section className="relative overflow-hidden bg-navy py-28 sm:py-36 lg:py-44">
-        <div
-          data-cta-background
-          aria-hidden
-          className="pointer-events-none absolute inset-0 scale-[1.25]"
-        >
-          <div className="absolute -right-48 top-1/2 size-[520px] -translate-y-1/2 rounded-full bg-brand/20 blur-3xl" />
-          <div className="absolute -left-40 -bottom-40 size-[420px] rounded-full bg-brand/10 blur-3xl" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-3xl px-5 text-center">
+      <section className="overflow-hidden bg-navy py-28 sm:py-36 lg:py-44">
+        <div className="mx-auto max-w-3xl px-5 text-center">
           <Reveal>
             <Eyebrow onDark centered>
               Get started
@@ -928,7 +856,7 @@ export function LandingPage() {
               Ready to plan your next event?
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-white/70">
-              Choose an organization type, select a facility, and submit your request for GSO review.
+              Choose an organization type, select a facility, and submit your request for GSU review.
             </p>
             <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
@@ -1019,7 +947,7 @@ export function LandingPage() {
           </div>
 
           <div className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-8 text-xs text-muted">
-            <p>&copy; {new Date().getFullYear()} GSO RESERVE. Managed by the GSO Office.</p>
+            <p>&copy; {new Date().getFullYear()} GSU RESERVE. Managed by the GSU Office.</p>
             <p className="flex items-center gap-1.5">
               <LayoutDashboard className="size-3.5" aria-hidden />
               Built for campus event management

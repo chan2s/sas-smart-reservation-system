@@ -21,7 +21,7 @@ from reservations.models import ApprovalLetterSettings, Reservation, Reservation
 from reservations.services import workflow
 from reservations.services.routing_letters import (
     CAS,
-    GSO,
+    GSU,
     generate_routing_letters,
     routing_letter_eligibility,
 )
@@ -54,7 +54,7 @@ def png_upload(name="event-approval.png"):
 def read_letter(reservation, kind):
     field = (
         reservation.generated_gso_routing_letter_pdf
-        if kind == GSO
+        if kind == GSU
         else reservation.generated_cas_routing_letter_pdf
     )
     with field.open("rb") as stream:
@@ -67,7 +67,7 @@ def cas_messages(deliver):
     for call in deliver.call_args_list:
         message = call.args[0]
         if any(
-            name.startswith("GSO-RESERVE-CAS-ROUTING-")
+            name.startswith("GSU-RESERVE-CAS-ROUTING-")
             for name, _content, _mime in message.attachments
         ):
             messages.append(message)
@@ -153,8 +153,8 @@ class RoutingLetterTests(TestCase):
                 "authorized_signatory_name": "Francis M. Galon",
                 "credentials": "Ph.D.",
                 "designation": "Assistant Campus Director",
-                "sas_staff_display_name": "GSO Staff",
-                "sas_staff_designation": "UED Staff / GSO Staff",
+                "sas_staff_display_name": "GSU Staff",
+                "sas_staff_designation": "UED Staff / GSU Staff",
             },
         )
         self.facility = Facility.objects.create(
@@ -244,7 +244,7 @@ class RoutingLetterTests(TestCase):
         return reservation
 
     # 1 ------------------------------------------------------------------
-    def test_approved_internal_gym_sound_system_generates_gso_letter(self):
+    def test_approved_internal_gym_sound_system_generates_gsu_letter(self):
         reservation = self._make(equipment=(self.sound,))
         approved, _deliver = self._approve(reservation)
 
@@ -255,7 +255,7 @@ class RoutingLetterTests(TestCase):
         ))
         self.assertIsNotNone(approved.generated_gso_routing_letter_at)
         self.assertFalse(approved.generated_cas_routing_letter_pdf)
-        text = read_letter(approved, GSO)
+        text = read_letter(approved, GSU)
         for expected in (
             "ROUTING LETTER",
             "Sir Clyde",
@@ -265,12 +265,14 @@ class RoutingLetterTests(TestCase):
             "Founders Day Program",
             "December 15, 2026",
             "9:00 AM – 12:00 PM",
-            "General Services Office",
+            "GSU respectfully requests permission",
+            "GSU",
             "RESERVATION DETAILS",
             "Respectfully submitted by:",
             "Received by:",
         ):
             self.assertIn(expected, text)
+        self.assertNotIn("GSO", text)
         # The letter is a single request, not a summary or an approval.
         for unwanted in (
             "The equipment will be used only",
@@ -325,7 +327,7 @@ class RoutingLetterTests(TestCase):
             approved.generated_gso_routing_letter_pdf.name,
             approved.generated_cas_routing_letter_pdf.name,
         )
-        gso_text = read_letter(approved, GSO)
+        gso_text = read_letter(approved, GSU)
         cas_text = read_letter(approved, CAS)
         self.assertIn("Sound System", gso_text)
         self.assertNotIn("LED Wall", gso_text)
@@ -352,7 +354,7 @@ class RoutingLetterTests(TestCase):
         approved, _deliver = self._approve(reservation)
 
         self.assertFalse(approved.generated_gso_routing_letter_pdf)
-        eligible, reason = routing_letter_eligibility(approved, GSO)
+        eligible, reason = routing_letter_eligibility(approved, GSU)
         self.assertFalse(eligible)
         self.assertIn("Sound System", reason)
 
@@ -378,7 +380,7 @@ class RoutingLetterTests(TestCase):
 
         self.assertFalse(reservation.generated_gso_routing_letter_pdf)
         self.assertFalse(reservation.generated_cas_routing_letter_pdf)
-        self.assertFalse(routing_letter_eligibility(reservation, GSO)[0])
+        self.assertFalse(routing_letter_eligibility(reservation, GSU)[0])
         self.assertFalse(routing_letter_eligibility(reservation, CAS)[0])
 
     # 8 ------------------------------------------------------------------
@@ -405,7 +407,7 @@ class RoutingLetterTests(TestCase):
 
         self.assertFalse(reservation.generated_gso_routing_letter_pdf)
         self.assertFalse(reservation.generated_cas_routing_letter_pdf)
-        eligible, reason = routing_letter_eligibility(reservation, GSO)
+        eligible, reason = routing_letter_eligibility(reservation, GSU)
         self.assertFalse(eligible)
         self.assertIn("approval letter", reason)
 
@@ -449,7 +451,7 @@ class RoutingLetterTests(TestCase):
         self.assertEqual(message.to, [self.cba.contact_email])
         self.assertIn("CAS Routing Letter", message.subject)
         name, content, mime = message.attachments[0]
-        self.assertTrue(name.startswith("GSO-RESERVE-CAS-ROUTING-"))
+        self.assertTrue(name.startswith("GSU-RESERVE-CAS-ROUTING-"))
         self.assertEqual(mime, "application/pdf")
         self.assertTrue(content.startswith(b"%PDF-"))
         self.assertIsNotNone(approved.generated_cas_routing_letter_email_sent_at)
@@ -495,7 +497,7 @@ class RoutingLetterTests(TestCase):
             generate_routing_letters(reservation, send_cas_email=True)
         reservation.refresh_from_db()
         stored = {
-            GSO: reservation.generated_gso_routing_letter_pdf.name,
+            GSU: reservation.generated_gso_routing_letter_pdf.name,
             CAS: reservation.generated_cas_routing_letter_pdf.name,
         }
         conversion_count = convert.call_count
@@ -522,7 +524,7 @@ class RoutingLetterTests(TestCase):
         self.assertEqual(again.call_count, 0)
         reservation.refresh_from_db()
         self.assertEqual(
-            reservation.generated_gso_routing_letter_pdf.name, stored[GSO]
+            reservation.generated_gso_routing_letter_pdf.name, stored[GSU]
         )
         self.assertEqual(
             reservation.generated_cas_routing_letter_pdf.name, stored[CAS]
@@ -540,7 +542,7 @@ class RoutingLetterTests(TestCase):
         self._approve(reservation)
         base = f"/api/reservations/{reservation.pk}/routing-letter/"
 
-        for kind in (GSO, CAS):
+        for kind in (GSU, CAS):
             self.assertEqual(
                 APIClient().get(f"{base}?kind={kind}").status_code, 401
             )
@@ -548,7 +550,7 @@ class RoutingLetterTests(TestCase):
         # Staff keep both letters.
         staff = APIClient()
         staff.force_authenticate(self.admin)
-        for kind in (GSO, CAS):
+        for kind in (GSU, CAS):
             self.assertEqual(staff.get(f"{base}?kind={kind}").status_code, 200)
 
         # The reservation's own requester downloads only the CAS letter.
@@ -560,7 +562,7 @@ class RoutingLetterTests(TestCase):
         # Another organization's account never reaches this reservation.
         other = APIClient()
         other.force_authenticate(self.other)
-        for kind in (GSO, CAS):
+        for kind in (GSU, CAS):
             self.assertEqual(other.get(f"{base}?kind={kind}").status_code, 404)
 
     def test_requester_downloads_the_same_generated_cas_pdf(self):
@@ -648,8 +650,8 @@ class RoutingLetterTests(TestCase):
         ):
             self.assertEqual(client.get(f"{base}?kind=gso").status_code, 200)
         approved.refresh_from_db()
-        self.assertIn("Renamed Anniversary Program", read_letter(approved, GSO))
-        self.assertNotIn("Founders Day Program", read_letter(approved, GSO))
+        self.assertIn("Renamed Anniversary Program", read_letter(approved, GSU))
+        self.assertNotIn("Founders Day Program", read_letter(approved, GSU))
         self.assertIn("Renamed Anniversary Program", read_letter(approved, CAS))
         self.assertEqual(
             approved.generated_cas_routing_letter_email_sent_at, sent_at
@@ -695,7 +697,7 @@ class RoutingLetterTests(TestCase):
 
         self.assertFalse(reservation.generated_gso_routing_letter_pdf)
         self.assertFalse(reservation.generated_cas_routing_letter_pdf)
-        eligible, reason = routing_letter_eligibility(reservation, GSO)
+        eligible, reason = routing_letter_eligibility(reservation, GSU)
         self.assertFalse(eligible)
         self.assertIn("Gymnasium", reason)
 

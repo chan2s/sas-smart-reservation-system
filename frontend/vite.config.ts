@@ -56,8 +56,8 @@ export default defineConfig(({ command }) => {
         includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'GSO RESERVE',
-          short_name: 'GSO RESERVE',
+          name: 'GSU RESERVE',
+          short_name: 'GSU RESERVE',
           description:
             'Smart Web-Based Facility and Resource Reservation System for NORSU-BSC.',
           lang: 'en',

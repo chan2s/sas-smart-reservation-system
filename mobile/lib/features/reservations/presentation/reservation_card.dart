@@ -133,7 +133,7 @@ class ReservationCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text(
-                    'GSO requested changes. Review and resubmit.',
+                    'GSU requested changes. Review and resubmit.',
                     style: TextStyle(
                       color: AppTheme.warning,
                       fontSize: 12,

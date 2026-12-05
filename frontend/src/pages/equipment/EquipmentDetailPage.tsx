@@ -79,7 +79,7 @@ export function EquipmentDetailPage() {
       return (
         <EmptyState
           title="This equipment isn't saved for offline use"
-          description="It will be available after you open it once with a connection to GSO RESERVE."
+          description="It will be available after you open it once with a connection to GSU RESERVE."
           action={<Button onClick={() => void refetch()}>Try again</Button>}
         />
       )
@@ -332,7 +332,7 @@ export function EquipmentDetailPage() {
           <Card>
             <CardHeader
               title="Inspection"
-              description="GSO staff record the state of this equipment before and after every use."
+              description="GSU staff record the state of this equipment before and after every use."
             />
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-line p-4">

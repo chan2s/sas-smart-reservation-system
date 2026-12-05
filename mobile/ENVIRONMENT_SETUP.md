@@ -1,4 +1,4 @@
-# GSO Reserve API environment setup
+# GSU Reserve API environment setup
 
 The mobile app reads `API_BASE_URL` at compile time with Dart's
 `String.fromEnvironment`. The value is an API server origin. The shared

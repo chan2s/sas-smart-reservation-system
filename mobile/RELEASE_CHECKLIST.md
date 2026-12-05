@@ -1,4 +1,4 @@
-# GSO Reserve — Android Release Checklist
+# GSU Reserve — Android Release Checklist
 
 The mobile app is a client of the existing Django REST API. Releasing it does
 not require a backend deployment, but API contract changes must be coordinated
@@ -10,7 +10,7 @@ because the API is not versioned.
 |---|---|---|
 | Application ID | `ph.edu.norsu.gso.reserve` | `android/app/build.gradle.kts` |
 | Namespace | `ph.edu.norsu.gso.gso_reserve` | `android/app/build.gradle.kts` |
-| Display name | `GSO Reserve` | `android/app/src/main/AndroidManifest.xml` |
+| Display name | `GSU Reserve` | `android/app/src/main/AndroidManifest.xml` |
 | Version | `1.0.0+1` | `pubspec.yaml` |
 | Icon | `assets/icon/app_icon.jpg` (adaptive, `#0E6B4F`) | `pubspec.yaml` → `flutter_launcher_icons` |
 

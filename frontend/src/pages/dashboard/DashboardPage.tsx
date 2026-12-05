@@ -95,7 +95,7 @@ export function DashboardPage() {
       <Backdrop />
 
       <PageHeader
-        eyebrow="GSO Reservation Management"
+        eyebrow="GSU Reservation Management"
         title="Manage your campus resources"
         description="Monitor reservations, facilities, equipment, and upcoming events from one centralized workspace."
         actions={
@@ -126,7 +126,7 @@ export function DashboardPage() {
                 </p>
                 <p className="mt-0.5 text-sm text-body">
                   {summary
-                    ? 'Showing the statistics saved from your last connection — they may be outdated. Retry when GSO RESERVE is reachable.'
+                    ? 'Showing the statistics saved from your last connection — they may be outdated. Retry when GSU RESERVE is reachable.'
                     : "The server didn't return the latest numbers. Nothing shown below is a placeholder — retry to load real data."}
                 </p>
               </div>
@@ -250,7 +250,7 @@ export function DashboardPage() {
       </div>
 
       {/* Bottom row: upcoming reservations (+ utilization for staff — the
-          analytics endpoint is GSO-staff-only, so requesters get the full
+          analytics endpoint is GSU-staff-only, so requesters get the full
           width for the table instead of a permanently empty panel) */}
       <div className="mt-5 grid gap-5 lg:grid-cols-5 [&>*]:min-w-0">
         <Card

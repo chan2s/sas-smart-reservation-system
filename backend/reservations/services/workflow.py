@@ -531,7 +531,7 @@ def reject_reservation(reservation, actor, reason):
         status="REJECTED",
         status_label="Rejected",
         message=f"Your reservation was rejected. Reason: {reason}",
-        next_action="Contact the GSO Office if you have questions.",
+        next_action="Contact the GSU Office if you have questions.",
     )
     return reservation
 
@@ -703,7 +703,7 @@ def cancellation_eligibility(reservation, user):
 
 
 def cancel_reservation(reservation, actor, reason=""):
-    """Cancel a reservation (by its own requester or by GSO staff).
+    """Cancel a reservation (by its own requester or by GSU staff).
 
     Enforced via ``cancellation_eligibility``: terminal statuses (COMPLETED,
     CANCELLED, REJECTED, EXPIRED, NO_SHOW) can never be cancelled, an event
@@ -769,7 +769,7 @@ def cancel_reservation(reservation, actor, reason=""):
             notify_staff(
                 Notification.Type.RESERVATION,
                 "Reservation cancelled",
-                f"{locked.event_name} on {locked.date} was cancelled by GSO staff.",
+                f"{locked.event_name} on {locked.date} was cancelled by GSU staff.",
                 _reservation_link(locked),
                 exclude_user=actor,
                 event_key=f"reservation:{locked.pk}:cancelled-staff",
@@ -785,7 +785,7 @@ def cancel_reservation(reservation, actor, reason=""):
         status="CANCELLED",
         status_label="Cancelled",
         message=f"Your reservation was cancelled by {cancelled_by}.",
-        next_action="Contact the GSO Office if you need to reschedule.",
+        next_action="Contact the GSU Office if you need to reschedule.",
     )
     return reservation
 
@@ -800,7 +800,7 @@ def no_show_eligibility(reservation, user=None, now=None):
     ``"status"``, ``"checked_in"``, ``"already_marked"``,
     ``"date_not_passed"``.
 
-    Rules: only GSO staff may perform the action; only an APPROVED reservation
+    Rules: only GSU staff may perform the action; only an APPROVED reservation
     that was never checked in is eligible (an ACTIVE/COMPLETED one was
     attended); and the reservation's CALENDAR DATE must be at least one day in
     the past, in the project's configured timezone. Eligibility therefore
@@ -995,7 +995,7 @@ def check_in_reservation(reservation, actor, override=False):
                 "Early check-in override performed by an administrator before "
                 "the standard 3-hour window."
                 if override_used
-                else "Requester checked in with GSO staff."
+                else "Requester checked in with GSU staff."
             ),
         )
         AuditLog.record(

@@ -1,5 +1,5 @@
 {% autoescape off %}
-GSO RESERVE
+GSU RESERVE
 Action Required: Reservation Revision
 ========================================
 
@@ -25,10 +25,10 @@ NEXT STEPS
 ----------
 {{ next_action }}
 
-View your reservation in GSO RESERVE:
+View your reservation in GSU RESERVE:
 {{ view_url }}
 
 ---
 This is an automated notification from {{ site_name }}.
-If you have questions, please contact the GSO Office.
+If you have questions, please contact the GSU Office.
 {% endautoescape %}

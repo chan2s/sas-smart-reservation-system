@@ -744,7 +744,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         title: 'Reservation submitted',
         reference: _publicSuccess!.reference,
         message:
-            'Your request is pending GSO review. Keep the reference number to '
+            'Your request is pending GSU review. Keep the reference number to '
             'track, edit or request a new schedule.',
         onTrack: () => context.go('/track/${_publicSuccess!.reference}'),
         onDone: () => context.go('/'),
@@ -755,7 +755,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         title: 'Reservation submitted',
         reference: _created!.reference,
         message:
-            'Your request is pending GSO review. You can follow its status in '
+            'Your request is pending GSU review. You can follow its status in '
             'your reservation list.',
         onTrack: () => context.go('/reservations/${_created!.id}'),
         onDone: () => context.go('/reservations'),
@@ -2015,7 +2015,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         const SizedBox(height: 14),
         const Text(
           'By submitting, you confirm the details are correct and agree that the '
-          'GSO Office will review the request under existing reservation policies. '
+          'GSU Office will review the request under existing reservation policies. '
           'Submission does not guarantee approval.',
           style: TextStyle(fontSize: 11.5, color: Colors.grey, height: 1.4),
         ),
@@ -2402,7 +2402,7 @@ class _PricingQuoteView extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               quote.note.isEmpty
-                  ? 'Estimate only. The GSO Office confirms the final amount.'
+                  ? 'Estimate only. The GSU Office confirms the final amount.'
                   : quote.note,
               style: const TextStyle(fontSize: 11, color: Colors.grey),
             ),

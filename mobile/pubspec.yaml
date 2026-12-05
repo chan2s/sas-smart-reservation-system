@@ -1,5 +1,5 @@
 name: gso_reserve
-description: "GSO Reserve mobile client for the NORSU facility reservation system."
+description: "GSU Reserve mobile client for the NORSU facility reservation system."
 publish_to: 'none'
 version: 1.0.0+1
 

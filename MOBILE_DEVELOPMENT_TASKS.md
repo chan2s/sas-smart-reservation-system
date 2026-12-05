@@ -1,4 +1,4 @@
-# GSO RESERVE — Mobile App Development Tasks
+# GSU RESERVE — Mobile App Development Tasks
 
 **Last updated:** 2026-11-30
 **Technical reference:** `docs/MOBILE_DEVELOPMENT_PLAN.md`
@@ -320,7 +320,7 @@ list).
 
 **Completed:**
 - Application ID `ph.edu.norsu.gso.reserve`, namespace
-  `ph.edu.norsu.gso.gso_reserve`, display name `GSO Reserve`, adaptive icon from
+  `ph.edu.norsu.gso.gso_reserve`, display name `GSU Reserve`, adaptive icon from
   `assets/icon/app_icon.jpg` (`#0E6B4F`).
 - Permissions: INTERNET, CAMERA, READ_MEDIA_IMAGES (+ legacy storage ≤ 32).
   Cleartext HTTP is debug-only; release is HTTPS-only.

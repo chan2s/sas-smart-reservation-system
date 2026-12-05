@@ -1,5 +1,5 @@
 """
-Django settings for GSO RESERVE: A Smart Web-Based Facility and Resource
+Django settings for GSU RESERVE: A Smart Web-Based Facility and Resource
 Reservation System for NORSU-BSC.
 
 Target database architecture is PostgreSQL. The connection is taken from
@@ -453,7 +453,7 @@ GOOGLE_CLIENT_SECRET = os.environ.get(
 #
 # Set it in production (or behind a rewriting proxy) to the exact URL that is
 # registered in Google Cloud Console — e.g.
-#   GOOGLE_REDIRECT_URI=https://gso.example.com/api/auth/google/callback/
+#   GOOGLE_REDIRECT_URI=https://gsu.example.com/api/auth/google/callback/
 # It must match the registered Authorized redirect URI character-for-character.
 GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
 
@@ -478,7 +478,7 @@ EMAIL_USE_SSL = _env_bool("EMAIL_USE_SSL", False)
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = _normalize_from_email(
-    os.environ.get("DEFAULT_FROM_EMAIL", "GSO RESERVE <noreply@localhost>")
+    os.environ.get("DEFAULT_FROM_EMAIL", "GSU RESERVE <noreply@localhost>")
 )
 # Keep a hung SMTP connection from blocking the reminder sweep forever.
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "20"))
@@ -492,16 +492,21 @@ LIBREOFFICE_TIMEOUT_SECONDS = int(
 # ---------------------------------------------------------------------------
 # Routing letter recipients
 # ---------------------------------------------------------------------------
-# The GSO letter is addressed to the sound-system custodian; the CAS letter is
+# The GSU letter is addressed to the sound-system custodian; the CAS letter is
 # addressed to the college that manages the LED wall. Both are configuration,
 # not invented signatories: set the env vars to the official names/designations
 # without changing code. Blank designations are omitted from the document.
-GSO_ROUTING_LETTER_RECIPIENT_NAME = os.environ.get(
-    "GSO_ROUTING_LETTER_RECIPIENT_NAME", "Sir Clyde"
+GSU_ROUTING_LETTER_RECIPIENT_NAME = os.environ.get(
+    "GSU_ROUTING_LETTER_RECIPIENT_NAME",
+    os.environ.get("GSO_ROUTING_LETTER_RECIPIENT_NAME", "Sir Clyde"),
 )
-GSO_ROUTING_LETTER_RECIPIENT_DESIGNATION = os.environ.get(
-    "GSO_ROUTING_LETTER_RECIPIENT_DESIGNATION", ""
+GSU_ROUTING_LETTER_RECIPIENT_DESIGNATION = os.environ.get(
+    "GSU_ROUTING_LETTER_RECIPIENT_DESIGNATION",
+    os.environ.get("GSO_ROUTING_LETTER_RECIPIENT_DESIGNATION", ""),
 )
+# Keep prior setting names available while deployments migrate their env.
+GSO_ROUTING_LETTER_RECIPIENT_NAME = GSU_ROUTING_LETTER_RECIPIENT_NAME
+GSO_ROUTING_LETTER_RECIPIENT_DESIGNATION = GSU_ROUTING_LETTER_RECIPIENT_DESIGNATION
 CAS_ROUTING_LETTER_RECIPIENT_NAME = os.environ.get(
     "CAS_ROUTING_LETTER_RECIPIENT_NAME", "College of Arts and Sciences"
 )

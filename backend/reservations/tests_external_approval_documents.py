@@ -1,6 +1,6 @@
 """Coverage for external-only generated approval letters and secure downloads."""
 
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 from io import BytesIO
 import tempfile
@@ -40,8 +40,8 @@ class ExternalApprovalDocumentTests(TestCase):
                 "authorized_signatory_name": "Francis M. Galon",
                 "credentials": "Ph.D.",
                 "designation": "Assistant Campus Director for Administration and Finance",
-                "sas_staff_display_name": "GSO Administrator",
-                "sas_staff_designation": "UED Staff / GSO Staff",
+                "sas_staff_display_name": "GSU Administrator",
+                "sas_staff_designation": "UED Staff / GSU Staff",
             },
         )
         self.requester = User.objects.create_user(
@@ -68,7 +68,7 @@ class ExternalApprovalDocumentTests(TestCase):
             purpose="Community education",
             expected_participants=120,
             facility=self.facility,
-            date=date(2026, 11, 20),
+            date=timezone.localdate() + timedelta(days=14),
             start_time=time(9),
             end_time=time(12),
             estimated_total=Decimal("7250.00"),
@@ -103,7 +103,7 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertEqual(message.to, [self.requester.email])
         self.assertEqual(
             message.subject,
-            f"Reservation Approved — {approved.reservation_id} | Community Health Forum | GSO RESERVE",
+            f"Reservation Approved — {approved.reservation_id} | Community Health Forum | GSU RESERVE",
         )
         self.assertIn("Bayawan-Sta. Catalina Campus", message.body)
         self.assertIn(f"Reservation ID: {approved.reservation_id}", message.body)
@@ -111,7 +111,7 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertIn("Time: 9:00 AM to 12:00 PM", message.body)
         self.assertEqual(len(message.attachments), 1)
         filename, attachment, mimetype = message.attachments[0]
-        self.assertEqual(filename, f"GSO-RESERVE-APPROVAL-{approved.reservation_id}.pdf")
+        self.assertEqual(filename, f"GSU-RESERVE-APPROVAL-{approved.reservation_id}.pdf")
         self.assertEqual(mimetype, "application/pdf")
         with approved.generated_approval_pdf.open("rb") as saved_pdf:
             self.assertEqual(attachment, saved_pdf.read())
@@ -124,7 +124,9 @@ class ExternalApprovalDocumentTests(TestCase):
         for expected in (
             "Mara Santos", "mara@example.org", "Bayawan Community Association",
             "09171234567", "Community Health Forum", "A public health information session.",
-            "Community Gym", "November 20, 2026", "120 units of Plastic chair", "PHP 1,200.00",
+            "Community Gym",
+            self.reservation.date.strftime("%B %d, %Y").replace(" 0", " "),
+            "120 units of Plastic chair", "PHP 1,200.00",
             "PHP 250.00", "PHP 7,250.00", "Francis M. Galon", "Ph.D.",
             "Mara Santos", "RESERVATION APPROVAL LETTER",
         ):
@@ -135,10 +137,10 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertIn("Mara Santos", signatures.cell(1, 0).text)
         self.assertIn("____", signatures.cell(2, 0).text)
         self.assertIn("Name & Signature of the Renter", signatures.cell(3, 0).text)
-        self.assertIn("GSO Administrator", signatures.cell(1, 1).text)
+        self.assertIn("GSU Administrator", signatures.cell(1, 1).text)
         self.assertIn("____", signatures.cell(2, 1).text)
-        self.assertIn("UED Staff / GSO Staff", signatures.cell(3, 1).text)
-        self.assertNotIn("GSO Administrator", signatures.cell(3, 1).text)
+        self.assertIn("UED Staff / GSU Staff", signatures.cell(3, 1).text)
+        self.assertNotIn("GSU Administrator", signatures.cell(3, 1).text)
         self.assertIn("Approved by:", signatures.cell(4, 0).text)
         self.assertIn("Francis M. Galon", signatures.cell(5, 0).text)
         self.assertIn("____", signatures.cell(6, 0).text)
@@ -179,7 +181,7 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertIn("NEGROS ORIENTAL STATE UNIVERSITY", header_text)
         self.assertIn("Bayawan-Sta. Catalina Campus", header_text)
         self.assertIn("GENERAL SERVICES OFFICE", header_text)
-        self.assertNotIn("GSO RESERVE", header_text)
+        self.assertNotIn("GSU RESERVE", header_text)
         self.assertNotIn("SAS RESERVE", header_text)
         self.assertNotIn("VISION", header_text.upper())
         self.assertNotIn("MISSION", header_text.upper())
@@ -190,9 +192,9 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertEqual(len(document.tables[-1].columns), 2)
         signatures = document.tables[-1]
         self.assertIn("Mara Santos", signatures.cell(1, 0).text)
-        self.assertIn("GSO Administrator", signatures.cell(1, 1).text)
+        self.assertIn("GSU Administrator", signatures.cell(1, 1).text)
         self.assertIn("____", signatures.cell(2, 1).text)
-        self.assertIn("UED Staff / GSO Staff", signatures.cell(3, 1).text)
+        self.assertIn("UED Staff / GSU Staff", signatures.cell(3, 1).text)
         self.assertIn("Francis M. Galon", signatures.cell(5, 0).text)
         # All three signatories share the same name / line / designation rhythm.
         for name_cell, line_cell, designation_cell in (
@@ -235,7 +237,7 @@ class ExternalApprovalDocumentTests(TestCase):
         settings.authorized_signatory_name = "Updated Signatory"
         settings.credentials = "M.P.A."
         settings.designation = "Updated Official Position"
-        settings.sas_staff_display_name = "Updated GSO Coordinator"
+        settings.sas_staff_display_name = "Updated GSU Coordinator"
         settings.sas_staff_designation = "Updated Staff Role"
         settings.letter_title = "Updated Approval Heading"
         settings.approval_message = "Approved for {{event_name}} at {{facility_name}}."
@@ -276,7 +278,7 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertIn("Updated Signatory", doc.tables[-1].cell(5, 0).text)
         self.assertIn("M.P.A.", doc.tables[-1].cell(5, 0).text)
         self.assertIn("Updated Official Position", doc.tables[-1].cell(7, 0).text)
-        self.assertIn("Updated GSO Coordinator", doc.tables[-1].cell(1, 1).text)
+        self.assertIn("Updated GSU Coordinator", doc.tables[-1].cell(1, 1).text)
         self.assertIn("Updated Staff Role", doc.tables[-1].cell(3, 1).text)
         body_text = "\n".join(p.text for p in doc.paragraphs)
         self.assertIn("Updated Approval Heading", body_text)

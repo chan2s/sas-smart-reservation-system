@@ -1,4 +1,4 @@
-# GSO RESERVE — Flutter Mobile Application Development Plan
+# GSU RESERVE — Flutter Mobile Application Development Plan
 
 **Status:** Planning only. No Flutter project has been initialized, no backend or
 frontend code has been modified, and nothing has been deployed.
@@ -294,7 +294,7 @@ All routes below were verified in `backend/*/urls.py` or in a viewset action.
 | Role value | `is_admin` | `is_gso_staff` | Intended access |
 |---|---|---|---|
 | `ADMIN` | yes | yes | Full administrative surface, user management, approval-letter configuration |
-| `STAFF` | no | yes | GSO operations: reservations, approvals, facilities, equipment, organizations, check-in/out, analytics, reports |
+| `STAFF` | no | yes | GSU operations: reservations, approvals, facilities, equipment, organizations, check-in/out, analytics, reports |
 | `REQUESTER` | no | no | Own profile, own reservations, own notifications |
 | `ASSISTANT_CAMPUS_DIRECTOR_ADMIN_FINANCE` | no | no | Distinct non-staff role; enforced unique when active and forced `is_staff = False` |
 
@@ -360,7 +360,7 @@ The existing Google flow is browser-only:
 3. Django's callback exchanges the code and redirects to the **configured
    frontend origin** at `/auth/callback#access=...&refresh=...`.
 
-There is no JSON "exchange Google id_token for GSO JWT" endpoint and no mobile
+There is no JSON "exchange Google id_token for GSU JWT" endpoint and no mobile
 deep-link/custom-scheme support. Therefore:
 
 - Phase 1 mobile authentication uses **username + password** only.
@@ -587,7 +587,7 @@ back to earlier steps.
 
 ---
 
-## 6. Administrator and GSO staff workflows
+## 6. Administrator and GSU staff workflows
 
 ### 6.1 Reservation queue
 
@@ -654,7 +654,7 @@ Staff can approve, reject, or ask for more information on a `RescheduleRequest`:
 
 - External approval letter: generated PDF + DOCX after approval; staff can
   preview/download, retry generation, and resend the email.
-- Internal routing letters: GSO (sound system) and CAS (LED wall) PDFs generated
+- Internal routing letters: GSU (sound system) and CAS (LED wall) PDFs generated
   for approved internal reservations. The CAS letter is emailed once to the
   requester; staff may generate/preview both.
 - Requester image: private; streamed only to staff.
@@ -1038,7 +1038,7 @@ There are three distinct document concepts. Mobile must not conflate them.
 
 ### 11.3 Internal routing letters
 
-- GSO routing letter: permission to use the sound system.
+- GSU routing letter: permission to use the sound system.
 - CAS routing letter: permission to use the LED wall.
 - Generated automatically after approval where eligible; stored as PDFs.
 - CAS is emailed once to the requester at approval; reprinting never re-sends.
@@ -1704,7 +1704,7 @@ Each feature uses:
 9. **No local availability.** Even when offline, the UI must say availability
    cannot be confirmed.
 10. **No local fee calculation.** Show the last server quote clearly marked as an
-    estimate; external totals are confirmed by GSO.
+    estimate; external totals are confirmed by GSU.
 
 ---
 
@@ -1991,7 +1991,7 @@ app offers, with server eligibility flags driving the UI.
 - Facility/equipment read screens and core staff edits.
 - Analytics summary and reports (read/export).
 
-**Exit:** GSO staff can run the day-to-day workflow without the web app.
+**Exit:** GSU staff can run the day-to-day workflow without the web app.
 
 ### Phase 5 — Offline queue
 

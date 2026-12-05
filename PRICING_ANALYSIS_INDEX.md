@@ -1,8 +1,8 @@
-# GSO RESERVE Pricing System Analysis — Complete Index
+# GSU RESERVE Pricing System Analysis — Complete Index
 
 ## Overview
 
-This analysis examines the Sound System operator fee implementation in the GSO RESERVE pricing system against the NORSU-BSC Rental Agreement requirements. Three document files have been generated with progressively increasing detail.
+This analysis examines the Sound System operator fee implementation in the GSU RESERVE pricing system against the NORSU-BSC Rental Agreement requirements. Three document files have been generated with progressively increasing detail.
 
 ---
 

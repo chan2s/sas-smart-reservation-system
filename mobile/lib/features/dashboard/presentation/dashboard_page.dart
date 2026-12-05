@@ -26,7 +26,7 @@ class DashboardPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('GSO Reserve'),
+        title: const Text('GSU Reserve'),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -197,7 +197,7 @@ class _GreetingCard extends StatelessWidget {
                     ),
                     Text(
                       user.isStaff
-                          ? 'GSO staff workspace'
+                          ? 'GSU staff workspace'
                           : 'My reservation workspace',
                       style: TextStyle(
                         color: AppTheme.textSecondary,

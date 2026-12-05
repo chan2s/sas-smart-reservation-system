@@ -34,7 +34,7 @@ class FacilityViewSet(viewsets.ModelViewSet):
         params = self.request.query_params
 
         # Archived/disabled facilities must not appear in reservation flows by
-        # default. Only GSO staff may opt in to see them (e.g. to restore one),
+        # default. Only GSU staff may opt in to see them (e.g. to restore one),
         # and only when they explicitly ask — mirroring EquipmentViewSet.
         # Retrieval stays unfiltered so an archived facility's detail page (and
         # its historical reservations) remains reachable.
@@ -223,7 +223,7 @@ class FacilityViewSet(viewsets.ModelViewSet):
         goes through the same validator as the legacy single-image field
         (JPG/PNG/WEBP, at most 5 MB, verified bytes).
 
-        Writes require GSO staff; any authenticated user may read the gallery.
+        Writes require GSU staff; any authenticated user may read the gallery.
         """
         facility = self.get_object()
 

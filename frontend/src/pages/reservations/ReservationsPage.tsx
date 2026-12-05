@@ -82,7 +82,7 @@ export function ReservationsPage() {
     return (
       <div>
         <PageHeader
-          eyebrow="GSO Reservations"
+          eyebrow="GSU Reservations"
           title="Reservations"
           description="Review, approve, and manage every reservation request across the campus."
           actions={
@@ -116,7 +116,7 @@ export function ReservationsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="GSO Reservations"
+        eyebrow="GSU Reservations"
         title="Reservations"
         description="Review, approve, and manage every reservation request across the campus."
         actions={
@@ -133,7 +133,7 @@ export function ReservationsPage() {
           <span className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-pending" aria-hidden />
             Showing saved reservations from your last connection. Availability and approvals
-            require GSO RESERVE.
+            require GSU RESERVE.
           </span>
           <Button variant="secondary" size="sm" onClick={() => void refetch()}>
             Retry

@@ -122,6 +122,19 @@ class PublicTrackingApiTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    def test_historical_gso_reference_still_tracks(self):
+        """Records created before the rename keep their GSO- reference."""
+        reservation = self.make_guest_reservation(reservation_id="GSO-2026-00001")
+
+        response = self.client.post(
+            TRACK_URL,
+            {"reservation_id": reservation.reservation_id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["reservation_id"], "GSO-2026-00001")
+
     @override_settings(PUBLIC_FRONTEND_URL=PUBLIC_URL, IS_PRODUCTION=True)
     def test_guest_email_link_uses_reservation_id_tracking_route(self):
         reservation = self.make_guest_reservation()

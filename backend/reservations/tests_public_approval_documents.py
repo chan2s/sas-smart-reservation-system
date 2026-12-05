@@ -132,7 +132,7 @@ class PublicApprovalDocumentTests(TestCase):
             self.assertNotIn(private, response.json())
 
         for payload in ({}, {"reservation_id": ""},
-                        {"reservation_id": "GSO-2099-99999"}):
+                        {"reservation_id": "GSU-2099-99999"}):
             denied = self.client.post(TRACK_URL, payload, format="json")
             self.assertEqual(denied.status_code, 404)
 
@@ -325,7 +325,7 @@ class PublicApprovalDocumentTests(TestCase):
         self.assertEqual(reservation.approval_document_status, "NOT_REQUIRED")
         self.assertFalse(reservation.approval_letter_image)
 
-        # GSO can approve it without ever asking for an event approval letter;
+        # GSU can approve it without ever asking for an event approval letter;
         # the external payment warning is acknowledged separately.
         self.client.force_authenticate(self.admin)
         approved = self.client.post(

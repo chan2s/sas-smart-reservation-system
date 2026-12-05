@@ -202,7 +202,7 @@ def summary(user=None) -> dict:
 def requester_breakdown(days: int = 365) -> dict:
     """Campus vs external usage, including per-facility external activity.
 
-    Helps GSO understand how much its facilities serve outside organizations.
+    Helps GSU understand how much its facilities serve outside organizations.
     """
     start = timezone.localdate() - timedelta(days=days)
     qs = Reservation.objects.filter(date__gte=start)

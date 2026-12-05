@@ -50,7 +50,7 @@ class RescheduleWorkflowTests(TestCase):
 
     def make_reservation(self, *, reference=None, requester_type=None, status=None):
         return Reservation.objects.create(
-            reservation_id=reference or "GSO-RESCHED-1",
+            reservation_id=reference or "GSU-RESCHED-1",
             requester=None,
             created_by=None,
             contact_email="requester@example.com",
@@ -124,7 +124,7 @@ class RescheduleWorkflowTests(TestCase):
         self.assertEqual(result.status_code, 200, result.content)
         return RescheduleRequest.objects.get(reservation=reservation)
 
-    def make_external_with_letter(self, reference="GSO-RESCHED-EXT"):
+    def make_external_with_letter(self, reference="GSU-RESCHED-EXT"):
         """An approved external reservation with an already-sent approval letter."""
         external = self.make_reservation(
             reference=reference,
@@ -198,10 +198,10 @@ class RescheduleWorkflowTests(TestCase):
         self.assertEqual(tracked["reschedule"]["request"]["status"], "PENDING")
         self.assertFalse(tracked["reschedule"]["can_request"])
 
-    def test_reschedule_emails_use_gso_reserve_branding(self):
+    def test_reschedule_emails_use_gsu_reserve_branding(self):
         request_row = self.create_pending()
         context = {
-            "site_name": "GSO RESERVE",
+            "site_name": "GSU RESERVE",
             "reservation_id": self.reservation.reservation_id,
             "event_name": self.reservation.event_name,
             "facility": self.reservation.facility.name,
@@ -224,8 +224,8 @@ class RescheduleWorkflowTests(TestCase):
         ):
             html = render_to_string(f"emails/{name}.html", context)
             text = render_to_string(f"emails/{name}.txt", context)
-            self.assertIn("GSO RESERVE", html)
-            self.assertIn("GSO RESERVE", text)
+            self.assertIn("GSU RESERVE", html)
+            self.assertIn("GSU RESERVE", text)
             self.assertNotIn("SAS", html)
             self.assertNotIn("SAS", text)
 
@@ -298,7 +298,7 @@ class RescheduleWorkflowTests(TestCase):
         self.assertFalse(RescheduleVerification.objects.exists())
 
     def test_session_cannot_be_replayed_against_another_reservation(self):
-        other = self.make_reservation(reference="GSO-RESCHED-2")
+        other = self.make_reservation(reference="GSU-RESCHED-2")
         response, sent = self.request_otp()
         self.assertEqual(
             self.verify(
@@ -417,7 +417,7 @@ class RescheduleWorkflowTests(TestCase):
         self.assertEqual(len(message.attachments), 1)
         filename, attachment, mimetype = message.attachments[0]
         self.assertEqual(
-            filename, f"GSO-RESERVE-APPROVAL-{external.reservation_id}.pdf"
+            filename, f"GSU-RESERVE-APPROVAL-{external.reservation_id}.pdf"
         )
         self.assertEqual(mimetype, "application/pdf")
         with external.generated_approval_pdf.open("rb") as saved_pdf:

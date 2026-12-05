@@ -505,7 +505,7 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                         icon: Icons.edit_note,
                         title: 'Changes requested',
                         message:
-                            'GSO requested changes. Edit and resubmit this '
+                            'GSU requested changes. Edit and resubmit this '
                             'reservation for review.',
                       ),
                     const SizedBox(height: 12),
@@ -661,7 +661,7 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                             const Padding(
                               padding: EdgeInsets.only(top: 6),
                               child: Text(
-                                'Fees are computed by the GSO Office. '
+                                'Fees are computed by the GSU Office. '
                                 'The final amount is confirmed on approval.',
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -769,10 +769,10 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                                             widget.id,
                                             'gso',
                                           ),
-                                          'gso_letter_${reservation.reference}.pdf',
+                                          'gsu_letter_${reservation.reference}.pdf',
                                         ),
                                   icon: const Icon(Icons.volume_up),
-                                  label: const Text('GSO routing letter'),
+                                  label: const Text('GSU routing letter'),
                                 ),
                               if (reservation.casLetterAvailable)
                                 TextButton.icon(
@@ -824,7 +824,7 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                             ),
                             const SizedBox(height: 6),
                             const Text(
-                              'Present this code to GSO staff at the venue. '
+                              'Present this code to GSU staff at the venue. '
                               'Check-in opens 3 hours before the start time.',
                               style: TextStyle(fontSize: 12),
                             ),

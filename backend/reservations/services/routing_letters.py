@@ -9,7 +9,7 @@ step.
 
 Two separate letters may be produced for one reservation:
 
-* GSO requests permission from the configured sound-system custodian to use the
+* GSU requests permission from the configured sound-system custodian to use the
   sound system for an approved Gymnasium reservation.
 * CAS requests permission from the College of Arts and Sciences to use the LED
   wall for an approved Gymnasium reservation. The requesting organization
@@ -39,31 +39,33 @@ from reservations.services import approval_documents as documents
 
 logger = logging.getLogger(__name__)
 
-GSO = "gso"
+#: Public routing-letter kind. The value stays "gso" because it is part of the
+#: established API contract (``?kind=gso``); only the display branding is GSU.
+GSU = "gso"
 CAS = "cas"
-LETTER_KINDS = (GSO, CAS)
+LETTER_KINDS = (GSU, CAS)
 
 #: The official catalog names (``equipment.admin`` keeps the catalog limited to
 #: these items). Matching is by equipment name instead of a hardcoded id so a
 #: re-seeded database, a renamed primary key, or a test fixture works the same.
 _EQUIPMENT_NAMES = {
-    GSO: "sound system",
+    GSU: "sound system",
     CAS: "led wall",
 }
 _EQUIPMENT_LABELS = {
-    GSO: "Sound System",
+    GSU: "Sound System",
     CAS: "LED Wall",
 }
 _DOCUMENT_LABELS = {
-    GSO: "GSO routing letter",
+    GSU: "GSU routing letter",
     CAS: "CAS routing letter",
 }
 _PDF_FIELDS = {
-    GSO: "generated_gso_routing_letter_pdf",
+    GSU: "generated_gso_routing_letter_pdf",
     CAS: "generated_cas_routing_letter_pdf",
 }
 _GENERATED_AT_FIELDS = {
-    GSO: "generated_gso_routing_letter_at",
+    GSU: "generated_gso_routing_letter_at",
     CAS: "generated_cas_routing_letter_at",
 }
 
@@ -145,7 +147,7 @@ def _requested_items(reservation, kind):
     ]
 
 
-def routing_letter_eligibility(reservation, kind=GSO):
+def routing_letter_eligibility(reservation, kind=GSU):
     """Return ``(eligible, reason)`` for one routing letter.
 
     Both workflow conditions are checked against the current database values:
@@ -252,12 +254,12 @@ def routing_letter_recipient_email(reservation) -> str:
 
 def _recipient(kind):
     """Configured recipient block for one letter (never an invented signatory)."""
-    if kind == GSO:
+    if kind == GSU:
         name = getattr(
-            settings, "GSO_ROUTING_LETTER_RECIPIENT_NAME", "Sir Clyde"
+            settings, "GSU_ROUTING_LETTER_RECIPIENT_NAME", "Sir Clyde"
         )
         designation = getattr(
-            settings, "GSO_ROUTING_LETTER_RECIPIENT_DESIGNATION", ""
+            settings, "GSU_ROUTING_LETTER_RECIPIENT_DESIGNATION", ""
         )
     else:
         name = getattr(
@@ -270,7 +272,7 @@ def _recipient(kind):
         )
     return {
         "name": _text(name) or (
-            "Sir Clyde" if kind == GSO else "College of Arts and Sciences"
+            "Sir Clyde" if kind == GSU else "College of Arts and Sciences"
         ),
         "designation": _text(designation),
     }
@@ -341,7 +343,7 @@ def _append_signature_areas(document, reservation, kind, letter_settings):
     granted permission; the letter stays a request for permission.
     """
     recipient = _recipient(kind)
-    if kind == GSO:
+    if kind == GSU:
         _append_signature(
             document,
             "Respectfully submitted by:",
@@ -380,7 +382,7 @@ def _build_docx(reservation, target, kind):
         f"Permission to use the {equipment_label} at the Gymnasium"
     )
     document.core_properties.author = (
-        "Negros Oriental State University — GSO RESERVE"
+        "Negros Oriental State University — GSU RESERVE"
     )
 
     section = document.sections[0]
@@ -421,7 +423,7 @@ def _build_docx(reservation, target, kind):
             after=0,
         )
     documents._paragraph(document, "", after=4)
-    if kind == GSO:
+    if kind == GSU:
         documents._paragraph(
             document, f"Dear {recipient['name']},", size=9.5, color=documents.TEXT,
             after=6,
@@ -439,9 +441,9 @@ def _build_docx(reservation, target, kind):
     # no second request, no purpose/attendee filler, and no claims about the
     # equipment's use beyond this reservation are added.
     requesting_unit = _requesting_unit(reservation) or "The requesting department"
-    if kind == GSO:
+    if kind == GSU:
         introduction = (
-            "The General Services Office (GSO) respectfully requests permission "
+            "GSU respectfully requests permission "
             f"from your office to use the {equipment_label} for the approved "
             "Gymnasium reservation detailed below."
         )
@@ -649,7 +651,7 @@ def ensure_routing_letters(reservation):
                 reason,
             )
     if not eligible_kinds:
-        reason = routing_letter_eligibility(reservation, GSO)[1]
+        reason = routing_letter_eligibility(reservation, GSU)[1]
         raise RoutingLetterUnavailable(reason)
     generate_routing_letters(reservation, send_cas_email=False)
     return reservation

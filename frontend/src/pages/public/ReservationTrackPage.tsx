@@ -210,7 +210,7 @@ export function ReservationTrackPage() {
       <header className="sticky top-0 z-30">
         <div className="mx-auto max-w-[1400px] px-3 pt-3 sm:px-6 sm:pt-4">
         <div className="flex min-h-[64px] w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-[var(--nav-scrolled-border)] bg-[var(--nav-scrolled-background)] px-4 py-2 shadow-float backdrop-blur-lg sm:min-h-[72px] sm:flex-nowrap sm:px-6 sm:py-0">
-          <Link to="/" aria-label="GSO Reserve home" className="rounded-lg focus-ring">
+          <Link to="/" aria-label="GSU Reserve home" className="rounded-lg focus-ring">
             <BrandMark onDark />
           </Link>
           <div className="flex w-full flex-wrap items-center justify-end gap-1 sm:w-auto sm:flex-nowrap sm:gap-2">
@@ -257,7 +257,7 @@ export function ReservationTrackPage() {
                   autoComplete="off"
                   spellCheck={false}
                   required
-                  placeholder="GSO-2026-00024"
+                  placeholder="GSU-2026-00024"
                   className="font-mono text-sm"
                 />
               </Field>
@@ -359,7 +359,7 @@ export function ReservationTrackPage() {
               <h2 className="text-base font-semibold text-ink">Event Approval Letter</h2>
               <p className="mt-1 text-sm leading-6 text-body">
                 Optional. Upload your signed event approval letter now or provide it later — your
-                reservation stays in the GSO review queue either way. Take a photo or upload an image
+                reservation stays in the GSU review queue either way. Take a photo or upload an image
                 file.
               </p>
               <div className="mt-4">
@@ -472,7 +472,7 @@ function TrackingResult({
           {terminal && rejected ? (
             <p className="mt-4 rounded-lg bg-status-rejected-bg p-3.5 text-sm text-status-rejected">
               This request is {reservation.status_label.toLowerCase()}. For follow-up, contact
-              the GSO Office and provide your reservation reference.
+              the GSU Office and provide your reservation reference.
             </p>
           ) : (
             <ol className="mt-5 grid gap-4 sm:grid-cols-3">
@@ -506,7 +506,7 @@ function TrackingResult({
           )}
           <p className="mt-4 text-xs leading-5 text-body">
             {reservation.status === 'PENDING'
-              ? 'The GSO Office has not made a decision yet. You will receive an email when the status changes.'
+              ? 'The GSU Office has not made a decision yet. You will receive an email when the status changes.'
               : reservation.status === 'APPROVED' || reservation.status === 'ACTIVE'
                 ? 'The reservation has been approved. Review the approval email for any next steps.'
                 : terminal && !rejected
@@ -524,7 +524,7 @@ function TrackingResult({
           to="/login"
           className="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-soft"
         >
-          Sign in to GSO Reserve
+          Sign in to GSU Reserve
         </Link>
         {reservation.can_edit && (
           <Button variant="outline" loading={editing} onClick={onEdit}>
@@ -586,7 +586,7 @@ function RescheduleStatusCard({ request }: { request: PublicRescheduleRequest })
         )}
         {request.status === 'INFO_REQUIRED' && request.admin_message && (
           <p className="mt-4 rounded-lg border border-line bg-soft p-3.5 text-sm text-body">
-            GSO staff need more information: {request.admin_message}
+            GSU staff need more information: {request.admin_message}
           </p>
         )}
         {request.status === 'APPROVED' && (
@@ -682,7 +682,7 @@ function RescheduleForm({
       <h2 className="text-base font-semibold text-ink">Request a reschedule</h2>
       <p className="mt-1 text-sm leading-6 text-body">
         State the date and time you want and why. Submitting a request does not change
-        your reservation and does not guarantee approval — GSO staff review every request
+        your reservation and does not guarantee approval — GSU staff review every request
         and perform the actual reschedule.
       </p>
 

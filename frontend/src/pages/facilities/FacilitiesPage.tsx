@@ -43,7 +43,7 @@ const nextSevenDays = Array.from({ length: 7 }, (_, index) => {
 })
 
 /**
- * The facility catalogue — and, for GSO staff, the facility management
+ * The facility catalogue — and, for GSU staff, the facility management
  * interface (add / edit / enable / disable / archive) wired straight to the
  * Django API. Requesters see the same read-only layout without the controls.
  */
@@ -110,7 +110,7 @@ export function FacilitiesPage() {
       <Backdrop />
 
       <PageHeader
-        eyebrow="GSO Facilities"
+        eyebrow="GSU Facilities"
         title="Facilities"
         description={
           isStaff
@@ -200,7 +200,7 @@ export function FacilitiesPage() {
         <div className="mt-6 flex flex-col gap-2 rounded-xl border border-status-pending/30 bg-status-pending-bg px-4 py-3 text-[13px] text-body sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-pending" aria-hidden />
-            Showing saved facilities from your last connection — availability requires GSO
+            Showing saved facilities from your last connection — availability requires GSU
             RESERVE.
           </span>
           <Button variant="secondary" size="sm" onClick={() => void refetch()}>

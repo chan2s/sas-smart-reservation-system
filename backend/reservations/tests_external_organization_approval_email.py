@@ -66,8 +66,8 @@ class AdminExternalApprovalEmailTests(TestCase):
                 "authorized_signatory_name": "Francis M. Galon",
                 "credentials": "Ph.D.",
                 "designation": "Assistant Campus Director for Administration and Finance",
-                "sas_staff_display_name": "GSO Administrator",
-                "sas_staff_designation": "UED Staff / GSO Staff",
+                "sas_staff_display_name": "GSU Administrator",
+                "sas_staff_designation": "UED Staff / GSU Staff",
             },
         )
         self.facility = Facility.objects.create(
@@ -169,7 +169,7 @@ class AdminExternalApprovalEmailTests(TestCase):
         self.assertEqual(len(message.attachments), 1)
         filename, attachment, mimetype = message.attachments[0]
         self.assertEqual(
-            filename, f"GSO-RESERVE-APPROVAL-{reservation.reservation_id}.pdf"
+            filename, f"GSU-RESERVE-APPROVAL-{reservation.reservation_id}.pdf"
         )
         self.assertEqual(mimetype, "application/pdf")
         with reservation.generated_approval_pdf.open("rb") as saved_pdf:

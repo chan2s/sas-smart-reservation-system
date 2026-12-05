@@ -10,7 +10,7 @@ void main() {
     test('parses summary and backend eligibility flags', () {
       final reservation = Reservation.fromJson({
         'id': 7,
-        'reservation_id': 'GSO-2026-000007',
+        'reservation_id': 'GSU-2026-000007',
         'event_name': 'Leadership Seminar',
         'event_type': 'SEMINAR',
         'event_type_label': 'Seminar',
@@ -52,7 +52,7 @@ void main() {
         },
       });
 
-      expect(reservation.reference, 'GSO-2026-000007');
+      expect(reservation.reference, 'GSU-2026-000007');
       expect(reservation.canCancel, isTrue);
       expect(reservation.changesRequested, isTrue);
       expect(reservation.contactPhone, isNull);

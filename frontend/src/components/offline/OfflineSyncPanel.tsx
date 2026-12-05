@@ -84,7 +84,7 @@ export function OfflineSyncPanel() {
           </h2>
           <p className="mt-0.5 text-sm text-body">
             Work captured without a confirmed server response. Synchronization is automatic when
-            GSO RESERVE is reachable.
+            GSU RESERVE is reachable.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

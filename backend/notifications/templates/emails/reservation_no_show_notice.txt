@@ -1,4 +1,4 @@
-GSO RESERVE - Reservation No-Show Notice
+GSU RESERVE - Reservation No-Show Notice
 ===========================================
 
 Hello, {{ requester_name }},
@@ -23,4 +23,4 @@ Next Steps
 
 ---
 This is an automated notification from {{ site_name }}.
-If you have questions, please contact the GSO Office.
+If you have questions, please contact the GSU Office.

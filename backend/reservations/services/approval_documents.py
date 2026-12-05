@@ -403,7 +403,7 @@ def _build_docx(reservation, target, *, letter_settings=None):
     template_values = placeholder_values(reservation, letter_settings)
     document.core_properties.title = f"Reservation Approval - {reservation.reservation_id}"
     document.core_properties.subject = "External reservation approval"
-    document.core_properties.author = "Negros Oriental State University — GSO RESERVE"
+    document.core_properties.author = "Negros Oriental State University — GSU RESERVE"
 
     section = document.sections[0]
     section.page_width = Inches(8.5)
@@ -423,7 +423,7 @@ def _build_docx(reservation, target, *, letter_settings=None):
     )
 
     # Every signatory shares one layout: name, signature line, then designation.
-    # Rows 0-3 hold the side-by-side renter and GSO staff blocks (label, name,
+    # Rows 0-3 hold the side-by-side renter and GSU staff blocks (label, name,
     # line, designation) and rows 4-7 hold the approving official, centered.
     signatures = document.add_table(rows=8, cols=2)
     signatures.autofit = False

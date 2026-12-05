@@ -1,4 +1,4 @@
-# GSO RESERVE Pricing System Analysis: Sound System Operator Fee Issue
+# GSU RESERVE Pricing System Analysis: Sound System Operator Fee Issue
 
 ## Executive Summary
 

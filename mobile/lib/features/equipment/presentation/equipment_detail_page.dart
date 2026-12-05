@@ -143,7 +143,7 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
               photo: photo,
             );
         if (mounted) {
-          showInfoSnack(context, 'Issue reported to GSO.');
+          showInfoSnack(context, 'Issue reported to GSU.');
           ref.invalidate(equipmentProvider(widget.id));
           await _loadMaintenance();
         }

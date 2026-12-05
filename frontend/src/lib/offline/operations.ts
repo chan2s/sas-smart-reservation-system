@@ -198,7 +198,7 @@ async function runSync(ownerId: number): Promise<OperationSyncSummary> {
         outcome: 'SYNCED',
         message:
           operation.kind === 'reservation.create'
-            ? 'Reservation submitted to GSO RESERVE.'
+            ? 'Reservation submitted to GSU RESERVE.'
             : 'Approval letter uploaded.',
         at,
       })

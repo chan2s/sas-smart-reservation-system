@@ -26,7 +26,7 @@ from reservations.services import confirmations
 
 User = get_user_model()
 
-SUBJECT = "GSO RESERVE - Booking Confirmation"
+SUBJECT = "GSU RESERVE - Booking Confirmation"
 
 
 class BookingConfirmationEmailTests(TestCase):
@@ -49,7 +49,7 @@ class BookingConfirmationEmailTests(TestCase):
             email="admin@campus.edu",
         )
         self.facility = Facility.objects.create(
-            name="GSO AVR",
+            name="GSU AVR",
             facility_type=Facility.FacilityType.AVR,
             capacity=100,
         )
@@ -125,7 +125,7 @@ class BookingConfirmationEmailTests(TestCase):
         self.assertIn("Maria Santos", body)
         self.assertIn(reservation.reservation_id, body)
         self.assertIn("Student Leadership Summit", body)
-        self.assertIn("GSO AVR", body)
+        self.assertIn("GSU AVR", body)
         self.assertIn("Monobloc Chair", body)
         self.assertIn(format_date(reservation.date, "F j, Y"), body)
         self.assertIn(format_date(reservation.start_time, "g:i A"), body)
@@ -167,12 +167,12 @@ class BookingConfirmationEmailTests(TestCase):
         self.assertEqual(reservation.status, Reservation.Status.PENDING)
         self.assertEqual(reservation.approval_document_status, "AWAITING")
 
-        # The letter is optional: the reservation still waits for GSO review,
+        # The letter is optional: the reservation still waits for GSU review,
         # but the email never says approval is blocked on the document.
         confirmations = [
             message
             for message in mail.outbox
-            if message.subject == "GSO RESERVE - Booking Confirmation"
+            if message.subject == "GSU RESERVE - Booking Confirmation"
         ]
         self.assertEqual(len(confirmations), 1)
         sent = confirmations[0]
@@ -376,7 +376,7 @@ class DeliverConnectionResilienceTests(TestCase):
         return EmailMultiAlternatives(
             subject=SUBJECT,
             body="plain body",
-            from_email="GSO RESERVE <noreply@localhost>",
+            from_email="GSU RESERVE <noreply@localhost>",
             to=["to@campus.edu"],
         )
 

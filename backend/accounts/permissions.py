@@ -6,7 +6,7 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 ACCOUNT_NOT_APPROVED_MESSAGE = {
     "detail": (
         "Your account is pending administrator approval. You currently have "
-        "view-only access to GSO RESERVE."
+        "view-only access to GSU RESERVE."
     ),
     "code": "account_not_approved",
 }
@@ -23,7 +23,7 @@ class IsAdmin(BasePermission):
 
 
 class IsGsoStaff(BasePermission):
-    """Administrator or GSO staff."""
+    """Administrator or GSU staff."""
 
     def has_permission(self, request, view):
         return bool(

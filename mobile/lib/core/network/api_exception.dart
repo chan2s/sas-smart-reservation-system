@@ -74,7 +74,7 @@ class ApiException implements Exception {
         DioExceptionType.receiveTimeout =>
           'The server did not respond in time. Check your connection and try again.',
         DioExceptionType.connectionError =>
-          'Cannot reach the GSO Reserve server. Check your connection.',
+          'Cannot reach the GSU Reserve server. Check your connection.',
         DioExceptionType.cancel => 'The request was cancelled.',
         _ => 'A network error occurred. Check your connection and try again.',
       };

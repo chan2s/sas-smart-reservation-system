@@ -39,7 +39,7 @@ FACILITIES = [
         "capacity": 500,
         "location": "Student Center, Ground Floor",
         "rules": [
-            "Outside catering requires prior coordination with GSO",
+            "Outside catering requires prior coordination with GSU",
             "Tables and chairs must be rearranged back to default layout",
             "Waste segregation is strictly enforced",
         ],
@@ -57,7 +57,7 @@ EQUIPMENT_CATEGORIES = [
 ]
 
 class Command(BaseCommand):
-    help = "Create or update the default GSO RESERVE production facilities."
+    help = "Create or update the default GSU RESERVE production facilities."
 
     @transaction.atomic
     def handle(self, *args, **options):

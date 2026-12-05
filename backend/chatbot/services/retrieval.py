@@ -240,7 +240,7 @@ def cancellation_policy_excerpt() -> str:
     # events within 2 days; staff are exempt. Keep the wording in one place.
     return (
         "reservations scheduled within the next 2 days (today or tomorrow) "
-        "cannot be cancelled by requesters; contact the GSO Office for "
+        "cannot be cancelled by requesters; contact the GSU Office for "
         "assistance."
     )
 

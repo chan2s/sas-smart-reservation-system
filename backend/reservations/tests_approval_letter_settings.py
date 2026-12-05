@@ -121,8 +121,8 @@ class ApprovalLetterManagementWorkflowTests(TestCase):
                 "credentials": "M.P.A.",
                 "designation": "Campus Director",
                 "approval_label": "Approved by:",
-                "sas_staff_display_name": "GSO Administrator",
-                "sas_staff_designation": "UED Staff / GSO Staff",
+                "sas_staff_display_name": "GSU Administrator",
+                "sas_staff_designation": "UED Staff / GSU Staff",
             },
         )
         ApprovalLetterTemplateVersion.objects.all().delete()

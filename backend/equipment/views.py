@@ -83,7 +83,7 @@ class EquipmentViewSet(viewsets.ModelViewSet):
         params = self.request.query_params
 
         # Archived equipment must not appear in reservation flows by default.
-        # Only GSO staff may opt in to see archived lines (e.g. to restore
+        # Only GSU staff may opt in to see archived lines (e.g. to restore
         # them), and only when they explicitly ask.
         if params.get("include_inactive") != "true" or not self.request.user.is_gso_staff:
             qs = qs.filter(is_active=True)
@@ -223,7 +223,7 @@ class EquipmentViewSet(viewsets.ModelViewSet):
         goes through the same validator as the legacy single-image field
         (JPG/PNG/WEBP, at most 5 MB, verified bytes).
 
-        Writes require GSO staff; any authenticated user may read the gallery.
+        Writes require GSU staff; any authenticated user may read the gallery.
         """
         equipment = self.get_object()
 
@@ -646,7 +646,7 @@ class FacilityResourceViewSet(viewsets.ModelViewSet):
     (facility-scoped), while this endpoint lets administrators assign, edit, and
     remove resources for a facility without touching code or the database.
 
-    Writes require GSO staff; reads require authentication. Deleting an
+    Writes require GSU staff; reads require authentication. Deleting an
     assignment never touches reservation history, because reservations
     reference ``Equipment``, not the assignment row.
     """

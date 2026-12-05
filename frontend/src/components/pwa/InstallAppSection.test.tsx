@@ -19,8 +19,8 @@ describe('InstallAppSection', () => {
     render(<InstallAppSection />)
 
     expect(ANDROID_APP_DOWNLOAD_URL).toBe('https://sasreserve.pgsytems.asia/downloads/gso-reserve.apk')
-    expect(screen.getByRole('heading', { name: 'Install GSO Reserve Android App' })).toBeInTheDocument()
-    expect(screen.getByText('Download the official Android application for convenient access to GSO Reserve.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Install GSU Reserve Android App' })).toBeInTheDocument()
+    expect(screen.getByText('Download the official Android application for convenient access to GSU Reserve.')).toBeInTheDocument()
     expect(screen.getByText('Supported platform: Android')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Download APK' })).toHaveAttribute('href', ANDROID_APP_DOWNLOAD_URL)
     expect(screen.getByText(/iPhone and iPad users can continue using the website/i)).toBeInTheDocument()

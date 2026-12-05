@@ -211,9 +211,9 @@ class ApprovalLetterSettingsSerializer(serializers.ModelSerializer):
             "sas_staff_designation", getattr(self.instance, "sas_staff_designation", "")
         )
         if not staff_name.strip():
-            errors["sas_staff_display_name"] = "Enter the GSO/UED staff display name."
+            errors["sas_staff_display_name"] = "Enter the GSU/UED staff display name."
         if not staff_designation.strip():
-            errors["sas_staff_designation"] = "Enter the GSO/UED staff designation."
+            errors["sas_staff_designation"] = "Enter the GSU/UED staff designation."
 
         title = attrs.get("letter_title", getattr(self.instance, "letter_title", ""))
         message = attrs.get("approval_message", getattr(self.instance, "approval_message", ""))

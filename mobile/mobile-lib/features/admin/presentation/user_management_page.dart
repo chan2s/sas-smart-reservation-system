@@ -101,7 +101,7 @@ class _UserManagementPageState extends ConsumerState<UserManagementPage> {
                       value: 'REQUESTER',
                       child: Text('Requester'),
                     ),
-                    DropdownMenuItem(value: 'STAFF', child: Text('GSO staff')),
+                    DropdownMenuItem(value: 'STAFF', child: Text('GSU staff')),
                     DropdownMenuItem(
                       value: 'ADMIN',
                       child: Text('Administrator'),
@@ -305,7 +305,7 @@ class _UserManagementPageState extends ConsumerState<UserManagementPage> {
             decoration: const InputDecoration(labelText: 'Role'),
             items: const [
               DropdownMenuItem(value: 'REQUESTER', child: Text('Requester')),
-              DropdownMenuItem(value: 'STAFF', child: Text('GSO staff')),
+              DropdownMenuItem(value: 'STAFF', child: Text('GSU staff')),
               DropdownMenuItem(value: 'ADMIN', child: Text('Administrator')),
               DropdownMenuItem(
                 value: 'ASSISTANT_CAMPUS_DIRECTOR_ADMIN_FINANCE',

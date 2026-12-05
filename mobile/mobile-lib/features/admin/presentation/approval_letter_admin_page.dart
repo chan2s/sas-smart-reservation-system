@@ -33,7 +33,7 @@ class ApprovalLetterAdminPage extends StatelessWidget {
                         'approval letter from a reservation.',
                     'Staff can resend the approval email and regenerate a '
                         'document.',
-                    'Internal GSO and CAS routing letters are available from '
+                    'Internal GSU and CAS routing letters are available from '
                         'the reservation detail screen.',
                     'Template signatory, wording and version restore remain web-only.',
                   ])

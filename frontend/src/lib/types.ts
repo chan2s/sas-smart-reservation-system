@@ -385,7 +385,7 @@ export interface FacilityPayload {
 /** Reservability level computed from the schedule + item status. */
 export type AvailabilityLevel = 'AVAILABLE' | 'PARTIAL' | 'UNAVAILABLE'
 
-/** Item-level operational status (set by GSO staff, not schedule-derived). */
+/** Item-level operational status (set by GSU staff, not schedule-derived). */
 export type EquipmentStatus = 'AVAILABLE' | 'MAINTENANCE' | 'UNAVAILABLE' | 'RETIRED'
 
 export type EquipmentCondition = 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR' | 'DAMAGED'
@@ -443,7 +443,7 @@ export interface Equipment {
   description: string
   total_quantity: number
   unit: string
-  /** Per-unit price configured by the GSO Office ("1000.00"). "0.00" = free / no item override. */
+  /** Per-unit price configured by the GSU Office ("1000.00"). "0.00" = free / no item override. */
   price: string
   /** Authoritative pricing method used by the backend reservation quote. */
   pricing_method: EquipmentPricingMethod
@@ -824,7 +824,7 @@ export interface ReservationSummary {
   cancellation_reason: string | null
   /**
    * Server-computed: may the current user edit and resubmit this reservation?
-   * (Owner or GSO staff, and the reservation is still awaiting review — the
+   * (Owner or GSU staff, and the reservation is still awaiting review — the
    * same rule the resubmit endpoint enforces.)
    */
   can_edit: boolean
@@ -857,9 +857,9 @@ export interface ReservationSummary {
   generated_approval_error: string
   /** When the current approval letter PDF was last generated successfully. */
   generated_approval_at: string | null
-  /** Staff-only: can the GSO sound-system routing letter be opened? */
+  /** Staff-only: can the GSU sound-system routing letter be opened? */
   gso_routing_letter_available: boolean
-  /** Staff-only: when the current GSO routing letter PDF was generated. */
+  /** Staff-only: when the current GSU routing letter PDF was generated. */
   gso_routing_letter_generated_at: string | null
   /** Staff-only: can the CAS LED-wall routing letter be opened? */
   cas_routing_letter_available: boolean

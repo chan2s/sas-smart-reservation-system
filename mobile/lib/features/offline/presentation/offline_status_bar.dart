@@ -84,7 +84,7 @@ class OfflineStatusBar extends ConsumerWidget {
     }
     if (!sync.backendReachable) {
       return (
-        'GSO Reserve server unreachable — saved drafts will sync later. '
+        'GSU Reserve server unreachable — saved drafts will sync later. '
             '${_pendingLabel(sync)}',
         Icons.dns_outlined,
         AppTheme.warning,

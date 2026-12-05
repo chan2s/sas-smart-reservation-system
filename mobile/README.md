@@ -1,6 +1,6 @@
-# GSO Reserve — Flutter mobile client
+# GSU Reserve — Flutter mobile client
 
-Android-first client for the NORSU GSO facility and resource reservation
+Android-first client for the NORSU GSU facility and resource reservation
 system. It talks to the existing Django REST API and keeps working through
 internet loss and backend outages using a local SQLite cache and a small,
 explicit synchronization queue.

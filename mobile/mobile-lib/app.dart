@@ -42,7 +42,7 @@ class _GsoReserveAppState extends ConsumerState<GsoReserveApp>
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'GSO Reserve',
+      title: 'GSU Reserve',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,

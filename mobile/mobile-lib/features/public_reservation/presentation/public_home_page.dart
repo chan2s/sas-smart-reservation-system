@@ -64,7 +64,7 @@ class PublicHomePage extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Text(
-                            'NORSU GSO',
+                            'NORSU GSU',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -147,9 +147,9 @@ class PublicHomePage extends ConsumerWidget {
                         const SizedBox(height: 10),
                         for (final line in const [
                           'Reservations start no earlier than 8:00 AM.',
-                          'Requests are reviewed by GSO staff before approval.',
+                          'Requests are reviewed by GSU staff before approval.',
                           'External requests may be subject to rental fees '
-                              'computed by the GSO Office.',
+                              'computed by the GSU Office.',
                           'Only approved reservations block a facility schedule.',
                         ])
                           Padding(

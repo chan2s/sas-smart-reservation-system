@@ -93,10 +93,10 @@ describe('SettingsPage', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Install GSO Reserve Android App' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Install GSU Reserve Android App' })).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Download the official Android application for convenient access to GSO Reserve.',
+        'Download the official Android application for convenient access to GSU Reserve.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Supported platform: Android')).toBeInTheDocument()

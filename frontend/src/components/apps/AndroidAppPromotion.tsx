@@ -21,7 +21,7 @@ function DownloadAction() {
   return (
     <a
       href={ANDROID_APP_DOWNLOAD_URL}
-      download="gso-reserve.apk"
+      download="gsu-reserve.apk"
       className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
       <Download className="size-4" aria-hidden="true" />
@@ -82,17 +82,17 @@ export function AndroidAppPromotion({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-          GSO RESERVE ANDROID APP
+          GSU RESERVE ANDROID APP
         </p>
         <h2 className="mt-0.5 text-[17px] font-semibold text-ink">
           {variant === 'notice'
-            ? 'Install GSO Reserve Mobile App'
-            : 'Install GSO Reserve Android App'}
+            ? 'Install GSU Reserve Mobile App'
+            : 'Install GSU Reserve Android App'}
         </h2>
         <p className="mt-1 text-sm text-body">
           {variant === 'notice'
             ? 'Get convenient access to facility reservations, reservation tracking, and other supported mobile features.'
-            : 'Download the official Android application for convenient access to GSO Reserve.'}
+            : 'Download the official Android application for convenient access to GSU Reserve.'}
         </p>
         <PlatformDetails variant={variant} />
       </div>
@@ -112,7 +112,7 @@ export function AndroidAppPromotion({
   if (variant === 'notice') {
     return (
       <section
-        aria-label="GSO Reserve Android app"
+        aria-label="GSU Reserve Android app"
         className={cn(
           'pointer-events-auto w-full rounded-xl border border-line bg-surface p-3.5 shadow-pop animate-fade-up',
           className,

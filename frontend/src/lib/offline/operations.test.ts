@@ -20,7 +20,7 @@ const payload = {
   end_time: '11:00',
   event_name: 'Offline Event',
   event_type: 'MEETING' as const,
-  organization: 'GSO',
+  organization: 'GSU',
   purpose: 'Test',
   description: '',
   expected_participants: 10,

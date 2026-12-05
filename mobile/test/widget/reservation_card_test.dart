@@ -11,7 +11,7 @@ void main() {
   ) async {
     final reservation = Reservation.fromJson({
       'id': 5,
-      'reservation_id': 'GSO-2026-000005',
+      'reservation_id': 'GSU-2026-000005',
       'event_name': 'Research Conference',
       'facility': 'University Gymnasium',
       'date': '2026-12-04',
@@ -37,13 +37,13 @@ void main() {
       ),
     );
 
-    expect(find.text('GSO-2026-000005'), findsOneWidget);
+    expect(find.text('GSU-2026-000005'), findsOneWidget);
     expect(find.text('Research Conference'), findsOneWidget);
     expect(find.text('University Gymnasium'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('CAS'), findsOneWidget);
     expect(
-      find.text('GSO requested changes. Review and resubmit.'),
+      find.text('GSU requested changes. Review and resubmit.'),
       findsOneWidget,
     );
   });

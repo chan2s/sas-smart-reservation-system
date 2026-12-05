@@ -357,7 +357,7 @@ class _ReservationEditPageState extends ConsumerState<ReservationEditPage> {
                         padding: EdgeInsets.only(bottom: 10),
                         child: OfflineBanner(
                           message:
-                              'GSO requested changes. Update the details and '
+                              'GSU requested changes. Update the details and '
                               'resubmit for review.',
                           icon: Icons.edit_note,
                           color: AppTheme.warning,

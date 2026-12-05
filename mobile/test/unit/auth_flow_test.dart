@@ -67,7 +67,7 @@ class FakeBackend {
     'last_name': 'Admin',
     'email': 'admin@example.com',
     'role': 'ADMIN',
-    'organization': 'GSO',
+    'organization': 'GSU',
     'display_name': 'Ada Admin',
     'affiliation': 'NORSU',
     'affiliation_label': 'NorSU',

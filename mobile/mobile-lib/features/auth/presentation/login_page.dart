@@ -76,7 +76,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'GSO RESERVE',
+                    'GSU RESERVE',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 25,
@@ -108,7 +108,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Use your GSO Reserve username and password.',
+                              'Use your GSU Reserve username and password.',
                               style: TextStyle(
                                 color: Colors.grey.shade600,
                                 fontSize: 13,

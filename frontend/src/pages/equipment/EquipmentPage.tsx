@@ -127,7 +127,7 @@ export function EquipmentPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="GSO Equipment"
+        eyebrow="GSU Equipment"
         title="Equipment"
         description="Manage and monitor all equipment and resources available for reservation."
         actions={
@@ -144,8 +144,8 @@ export function EquipmentPage() {
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-7">
         <EquipmentStat icon={<Package className="size-[18px]" />} label="Equipment Types" value={stats?.equipment_types} suffix="types" />
         <EquipmentStat icon={<Package className="size-[18px]" />} label="Total Units" value={stats?.total_units} suffix="units" />
-        <EquipmentStat icon={<CircleCheck className="size-[18px]" />} label="Available" value={stats?.available_units} suffix="units" accent="text-status-available" />
-        <EquipmentStat icon={<ArrowRight className="size-[18px]" />} label="Reserved" value={stats?.reserved_units} suffix="units" accent="text-status-approved" />
+        <EquipmentStat icon={<CircleCheck className="size-[18px]" />} label="Available today" value={stats?.available_units} suffix="units" accent="text-status-available" />
+        <EquipmentStat icon={<ArrowRight className="size-[18px]" />} label="Reserved today" value={stats?.reserved_units} suffix="units" accent="text-status-approved" />
         <EquipmentStat icon={<Wrench className="size-[18px]" />} label="Under Maintenance" value={stats?.under_maintenance_units} suffix="units" accent="text-status-maintenance" />
         <EquipmentStat icon={<PackageX className="size-[18px]" />} label="Unavailable" value={stats?.unavailable_units} suffix="units" accent="text-status-rejected" />
         <EquipmentStat icon={<TriangleAlert className="size-[18px]" />} label="Damaged" value={stats?.damaged_records} suffix="records" accent="text-status-rejected" />
@@ -224,7 +224,7 @@ export function EquipmentPage() {
                 ? 'Try adjusting your search or filters.'
                 : isStaff
                   ? 'Add your first piece of equipment to build the reservation inventory.'
-                  : 'Equipment will appear here once GSO adds it to the inventory.'
+                  : 'Equipment will appear here once GSU adds it to the inventory.'
             }
             action={
               isStaff && !isViewOnly && !(search || categoryFilter || statusFilter !== 'ALL') ? (

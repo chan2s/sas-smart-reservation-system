@@ -41,7 +41,7 @@ export function FacilityDetailPage() {
       return (
         <EmptyState
           title="This facility isn't saved for offline use"
-          description="It will be available after you open it once with a connection to GSO RESERVE."
+          description="It will be available after you open it once with a connection to GSU RESERVE."
           action={<Button onClick={() => void refetch()}>Try again</Button>}
         />
       )
@@ -95,7 +95,7 @@ export function FacilityDetailPage() {
               // Extra bottom padding keeps the carousel's indicator dots clear
               // of the title band; pointer-events-none lets the image beneath
               // still open the full-size preview.
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 to-transparent px-6 pb-10 pt-16 sm:px-8">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-navy/75 px-6 py-6 sm:px-8">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="brand">{facility.facility_type_label}</Badge>
                   {archived ? (

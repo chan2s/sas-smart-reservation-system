@@ -731,7 +731,7 @@ class ReservationApiTests(TestCase):
         response = self.client.post("/api/reservations/", self._payload(), format="json")
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
-        self.assertTrue(body["reservation_id"].startswith("GSO-"))
+        self.assertTrue(body["reservation_id"].startswith("GSU-"))
         self.assertEqual(body["status"], "PENDING")
         self.assertEqual(body["requester_type"], "CAMPUS")
         self.assertEqual(body["requester"], self.requester.display_name)
