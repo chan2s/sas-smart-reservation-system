@@ -12,14 +12,21 @@ import {
   LayoutDashboard,
   Package,
   ShieldCheck,
-  Users,
 } from 'lucide-react'
 import { useEquipment, useEquipmentStats, useFacilities } from '@/hooks/queries'
-import { equipmentPrimaryImageUrl, facilityPrimaryImageUrl, cn, pluralizeUnit } from '@/lib/utils'
+import {
+  equipmentPrimaryImageUrl,
+  facilityPrimaryImageUrl,
+  cn,
+  formatCurrency,
+  pluralizeUnit,
+} from '@/lib/utils'
 import { BrandMark } from '@/components/auth/AuthPanel'
 import { ChatWidget } from '@/components/chatbot/ChatWidget'
 import { LandingNav, MobileMenu } from '@/components/landing/LandingNav'
 import { Eyebrow, Reveal, prefersReducedMotion } from '@/components/landing/LandingMotion'
+import DepthCarousel from '@/components/facilities/DepthCarousel'
+import type { Equipment, Facility } from '@/lib/types'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -80,6 +87,40 @@ function StaggeredHeading({
   )
 }
 
+function facilityShowcaseImageUrl(facility: Facility): string | null {
+  const imageUrl = facilityPrimaryImageUrl(facility)
+  const fileName = imageUrl?.split(/[?#]/, 1)[0]?.split('/').pop() ?? ''
+  const isScreenshotUpload = /^screenshot[_-]\d+\.(png|jpe?g|webp)$/i.test(fileName)
+
+  // Older uploads named as browser screenshots are not venue photography. Keep
+  // them out of the public showcase instead of presenting them as facility photos.
+  return imageUrl && !isScreenshotUpload ? imageUrl : null
+}
+
+function equipmentPriceSummary(item: Equipment): string | null {
+  if (item.pricing_method === 'PER_UNIT') {
+    const amount = Number(item.unit_price) > 0 ? item.unit_price : item.price
+    return Number(amount) > 0 ? `${formatCurrency(amount)} / ${item.unit}` : null
+  }
+
+  if (item.pricing_method === 'PACKAGE') {
+    return Number(item.package_price) > 0
+      ? `${formatCurrency(item.package_price)} / package`
+      : null
+  }
+
+  const configuredRates = [
+    { label: 'hour', amount: item.hourly_rate },
+    { label: 'half day', amount: item.half_day_price },
+    { label: 'day', amount: item.whole_day_price },
+  ].filter((rate) => Number(rate.amount) > 0)
+
+  if (configuredRates.length === 0) return null
+  return configuredRates
+    .map((rate) => `${formatCurrency(rate.amount)} / ${rate.label}`)
+    .join(' · ')
+}
+
 
 /* ---------------------------------------------------------------------------
    Content
@@ -120,7 +161,7 @@ const HERO_BENEFITS = ['Facility reservations', 'Equipment management', 'Real-ti
 
 export function LandingPage() {
   const { data: facilities, isLoading: facilitiesLoading } = useFacilities(undefined, true)
-  const { data: equipment } = useEquipment()
+  const { data: equipment, isLoading: equipmentLoading } = useEquipment()
   const { data: stats } = useEquipmentStats()
 
   const [menuOpen, setMenuOpen] = useState(false)
@@ -136,10 +177,26 @@ export function LandingPage() {
   }, [])
 
   const activeFacilities = (facilities ?? []).filter((facility) => facility.is_active)
-  const featured = activeFacilities[0]
-  const secondary = activeFacilities.slice(1, 3)
+  const facilityCarouselItems = activeFacilities.map((facility) => ({
+    id: facility.id,
+    image: facilityShowcaseImageUrl(facility),
+    alt: `${facility.name} facility`,
+    label: facility.name,
+  }))
+  const [activeFacilityId, setActiveFacilityId] = useState<number | null>(null)
+  const selectedFacility =
+    activeFacilities.find((facility) => facility.id === activeFacilityId) ?? activeFacilities[0]
 
-  const equipmentItems = (equipment ?? []).filter((item) => item.is_active).slice(0, 8)
+  const equipmentItems = (equipment ?? []).filter((item) => item.is_active)
+  const equipmentCarouselItems = equipmentItems.map((item) => ({
+    id: item.id,
+    image: equipmentPrimaryImageUrl(item),
+    alt: `${item.name} equipment`,
+    label: item.name,
+  }))
+  const [activeEquipmentId, setActiveEquipmentId] = useState<number | null>(null)
+  const selectedEquipment =
+    equipmentItems.find((item) => item.id === activeEquipmentId) ?? equipmentItems[0]
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [activeSection, setActiveSection] = useState('overview')
@@ -164,58 +221,44 @@ export function LandingPage() {
     }
 
     const context = gsap.context(() => {
-      const introVisual = root.querySelector<HTMLElement>('[data-intro-visual]')
-      if (introVisual) {
+      const overviewHeading = root.querySelector<HTMLElement>('[data-overview-heading]')
+      if (overviewHeading) {
         gsap.fromTo(
-          introVisual,
-          { y: 40 },
+          overviewHeading,
+          { autoAlpha: 0, y: 16 },
           {
-            y: -24,
-            ease: 'none',
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.65,
+            ease: 'power3.out',
             scrollTrigger: {
-              trigger: '[data-intro-section]',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
+              trigger: '[data-overview-intro]',
+              start: 'top 80%',
+              once: true,
             },
           },
         )
       }
 
-      const featuredMedia = root.querySelector<HTMLElement>('[data-facility-featured-media]')
-      if (featuredMedia) {
+      const overviewFeatures = root.querySelectorAll<HTMLElement>('[data-overview-feature]')
+      if (overviewFeatures.length > 0) {
         gsap.fromTo(
-          featuredMedia,
-          { yPercent: -8 },
+          overviewFeatures,
+          { autoAlpha: 0, y: 18 },
           {
-            yPercent: 8,
-            ease: 'none',
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.65,
+            stagger: 0.12,
+            ease: 'power3.out',
             scrollTrigger: {
-              trigger: '[data-facility-featured]',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
+              trigger: '[data-overview-features]',
+              start: 'top 82%',
+              once: true,
             },
           },
         )
       }
-
-      root.querySelectorAll<HTMLElement>('[data-facility-side-media]').forEach((media) => {
-        gsap.fromTo(
-          media,
-          { yPercent: 6 },
-          {
-            yPercent: -6,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: media,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
-            },
-          },
-        )
-      })
 
       root.querySelectorAll<HTMLElement>('[data-clip-reveal]').forEach((media) => {
         gsap.fromTo(
@@ -229,23 +272,6 @@ export function LandingPage() {
               trigger: media,
               start: 'top 80%',
               once: true,
-            },
-          },
-        )
-      })
-
-      root.querySelectorAll<HTMLElement>('[data-equipment-media]').forEach((media) => {
-        gsap.fromTo(
-          media,
-          { yPercent: -5 },
-          {
-            yPercent: 5,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: media,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
             },
           },
         )
@@ -374,67 +400,82 @@ export function LandingPage() {
           =================================================================== */}
       <section
         id="overview"
-        data-intro-section
-        className="scroll-mt-24 bg-white py-28 sm:py-36 lg:py-44"
+        className="scroll-mt-24 bg-white py-20 sm:py-24 lg:py-28"
       >
-        <div className="mx-auto max-w-[var(--container-max)] px-5 sm:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <Reveal>
-              <Eyebrow centered>Overview</Eyebrow>
-            </Reveal>
-            <Reveal delay={0.08}>
-              <h2 className="mt-6 text-[clamp(2.2rem,4.5vw,3.8rem)] font-bold leading-[1.06] tracking-tight text-ink">
+        <div className="mx-auto max-w-[var(--container-max-wide)] px-5 sm:px-8">
+          <div
+            data-overview-intro
+            className="grid gap-7 border-b border-line pb-9 sm:pb-11 lg:grid-cols-12 lg:items-end lg:gap-12"
+          >
+            <div className="lg:col-span-7">
+              <Eyebrow>Overview</Eyebrow>
+              <h2
+                data-overview-heading
+                className="mt-5 max-w-[14ch] text-[clamp(2.25rem,4vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-navy"
+              >
                 Everything you need
-                <br />
+                <br className="hidden sm:block" />
                 to plan your next event.
               </h2>
-            </Reveal>
-            <Reveal delay={0.16}>
-              <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-body">
-                GSU RESERVE brings facility reservations, shared equipment, availability, and
-                event planning together in one centralized platform.
-              </p>
-            </Reveal>
+            </div>
+            <p className="max-w-[38ch] text-base leading-7 text-body sm:text-[17px] sm:leading-8 lg:col-span-5 lg:justify-self-end">
+              GSU RESERVE brings facility reservations, shared equipment, availability, and
+              event planning together in one centralized platform.
+            </p>
           </div>
 
-          {/* Feature highlights — three-column cards */}
           <div
-            data-intro-visual
-            className="mx-auto mt-16 grid max-w-5xl gap-5 sm:grid-cols-3"
+            data-overview-features
+            className="grid gap-x-8 gap-y-8 pt-8 sm:grid-cols-2 sm:pt-10 lg:grid-cols-3 lg:gap-x-0 lg:pt-11"
           >
             {[
               {
-                icon: <CalendarCheck className="size-5" aria-hidden />,
+                icon: <CalendarCheck className="size-[18px]" aria-hidden />,
                 title: 'One booking flow',
-                description:
-                  'Facilities, equipment, and approvals in a single request.',
+                description: 'Facilities, equipment, and approvals in a single request.',
               },
               {
-                icon: <Clock className="size-5" aria-hidden />,
+                icon: <Clock className="size-[18px]" aria-hidden />,
                 title: 'Real-time availability',
-                description:
-                  'Live checks against schedules and inventory before you commit.',
+                description: 'Live checks against schedules and inventory before you commit.',
               },
               {
-                icon: <ShieldCheck className="size-5" aria-hidden />,
+                icon: <ShieldCheck className="size-[18px]" aria-hidden />,
                 title: 'No requester account required',
                 description:
-                  'Campus and external requesters can submit a reservation request without signing in.',
+                  'Campus and external requesters can submit a reservation request without creating an account.',
               },
-            ].map((item) => (
-              <Reveal key={item.title} delay={0.1}>
-                <div className="landing-card group p-7 sm:p-8">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand transition-colors duration-200 group-hover:bg-brand group-hover:text-white">
+            ].map((item, index) => (
+              <article
+                key={item.title}
+                data-overview-feature
+                className={cn(
+                  'group relative border-t border-line pt-5 transition-transform duration-200 hover:-translate-y-0.5 sm:pt-6',
+                  index > 0 && 'lg:border-l lg:pl-7',
+                  index === 0 && 'lg:pr-7',
+                  index === 1 && 'lg:px-7',
+                  index === 2 && 'lg:pl-7',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 -top-px h-px origin-left scale-x-0 bg-brand transition-transform duration-300 group-hover:scale-x-100"
+                />
+                <div className="mb-5 flex items-center gap-3 text-brand">
+                  <span className="font-mono text-xs font-medium tabular-nums text-muted">
+                    0{index + 1}
+                  </span>
+                  <span className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                     {item.icon}
                   </span>
-                  <h3 className="mt-5 text-[15px] font-semibold tracking-tight text-ink">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-body">
-                    {item.description}
-                  </p>
                 </div>
-              </Reveal>
+                <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-ink">
+                  {item.title}
+                </h3>
+                <p className="mt-2 max-w-[34ch] text-[15px] leading-7 text-body">
+                  {item.description}
+                </p>
+              </article>
             ))}
           </div>
         </div>
@@ -443,171 +484,117 @@ export function LandingPage() {
       {/* ===================================================================
           Facilities — asymmetric editorial grid
           =================================================================== */}
-      <section id="facilities" className="scroll-mt-24 bg-white py-28 sm:py-36 lg:py-44">
-        <div className="mx-auto max-w-[var(--container-max-wide)] px-5 sm:px-8">
+      <section id="facilities" className="scroll-mt-24 bg-white py-20 sm:py-24 lg:py-28">
+        <div className="mx-auto max-w-[1560px] px-5 sm:px-8 xl:px-10">
           <Reveal>
-            <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow centered>Facilities</Eyebrow>
-              <h2 className="mt-6 text-[clamp(2.2rem,4.5vw,3.8rem)] font-bold leading-[1.06] tracking-tight text-ink">
-                Spaces made
-                <br />
-                for your events.
-              </h2>
-              <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-body">
-                Browse available campus facilities — from auditoriums to meeting rooms —
-                each ready for your next event.
-              </p>
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.1}>
-            <div className="mt-10 flex justify-center">
-              <Link
-                to="/facilities"
-                className="group inline-flex items-center gap-2 rounded-full border border-line bg-soft px-5 py-2.5 text-sm font-semibold text-ink transition-all duration-200 hover:border-line-strong hover:bg-surface hover:shadow-card"
-              >
-                View all facilities
-                <ArrowRight
-                  className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
-                  aria-hidden
-                />
-              </Link>
+            <div className="grid gap-6 border-b border-line pb-8 sm:pb-10 md:grid-cols-12 md:items-end md:gap-10">
+              <div className="md:col-span-7">
+                <Eyebrow>Facilities</Eyebrow>
+                <h2 className="mt-4 max-w-[15ch] text-[clamp(2.1rem,3.8vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-navy">
+                  Spaces made for your events.
+                </h2>
+              </div>
+              <div className="md:col-span-5 md:justify-self-end">
+                <p className="max-w-[43ch] text-base leading-7 text-body sm:text-[17px] sm:leading-8">
+                  Browse available campus facilities — from auditoriums to meeting rooms —
+                  each ready for your next event.
+                </p>
+                <Link
+                  to="/facilities"
+                  className="group mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand transition-colors duration-200 hover:text-brand-dark"
+                >
+                  View all facilities
+                  <ArrowRight
+                    className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </Link>
+              </div>
             </div>
           </Reveal>
 
           {facilitiesLoading ? (
-            <div className="mt-14 grid gap-5 lg:grid-cols-12">
-              <div className="skeleton aspect-[16/10] rounded-[2rem] lg:col-span-8" aria-hidden />
-              <div className="grid content-start gap-5 lg:col-span-4">
-                <div className="skeleton aspect-[16/9] rounded-2xl" aria-hidden />
-                <div className="skeleton aspect-[16/9] rounded-2xl" aria-hidden />
-              </div>
+            <div className="mx-auto mt-8 flex h-[350px] max-w-5xl items-center justify-center sm:h-[420px] lg:h-[480px]">
+              <div className="skeleton aspect-[0.74] h-[78%] max-w-[260px] rounded-2xl sm:max-w-[300px]" aria-hidden />
             </div>
           ) : activeFacilities.length === 0 ? (
-            <p className="mt-14 text-center text-sm text-muted">No facilities are published yet.</p>
-          ) : (
-            <div className="mt-14 grid gap-5 lg:grid-cols-12">
-              {featured && (
-                <div data-facility-featured className="lg:col-span-8">
-                  <Link to={`/facilities/${featured.id}`} className="group block">
-                    <article className="relative aspect-[16/10] overflow-hidden rounded-[2rem] sm:aspect-[16/9]">
-                      <div
-                        data-facility-featured-media
-                        data-clip-reveal
-                        className="absolute inset-0 scale-[1.18]"
-                      >
-                        {facilityPrimaryImageUrl(featured) ? (
-                          <img
-                            src={facilityPrimaryImageUrl(featured) ?? undefined}
-                            alt={`${featured.name} facility`}
-                            className="h-full w-full object-cover"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center bg-navy-2 text-white/40">
-                            <Building2 className="size-14" aria-hidden />
-                          </div>
+            <p className="mt-10 text-center text-sm text-muted">No facilities are published yet.</p>
+          ) : selectedFacility ? (
+            <div className="mt-3 sm:mt-5">
+              <div className="mx-auto h-[370px] max-w-[1480px] sm:h-[440px] lg:h-[500px]">
+                <DepthCarousel
+                  items={facilityCarouselItems}
+                  depth={220}
+                  spread={90}
+                  tilt={22}
+                  tiltDirection="right"
+                  perspective={1400}
+                  visibleCards={4}
+                  falloff={0.2}
+                  blur={6}
+                  autoplay
+                  loop
+                  ariaLabel="Facilities"
+                  itemLabel="facility"
+                  fallbackLabel="Facility photo unavailable"
+                  onActiveChange={(_index, item) => {
+                    if (typeof item.id === 'number') setActiveFacilityId(item.id)
+                  }}
+                />
+              </div>
+
+              <div className="mx-auto mt-2 max-w-5xl border-t border-line pt-5 sm:pt-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em]',
+                        selectedFacility.status === 'OPERATIONAL'
+                          ? 'text-status-available'
+                          : 'text-status-maintenance',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'size-2 rounded-full',
+                          selectedFacility.status === 'OPERATIONAL'
+                            ? 'bg-status-available'
+                            : 'bg-status-maintenance',
                         )}
-                      </div>
-                      <div
-                        className="absolute inset-0 bg-navy/45"
                         aria-hidden
                       />
-                      <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 p-6 sm:p-8">
-                        <div>
-                          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
-                            {featured.status_label} <span aria-hidden>·</span> {featured.capacity} capacity
-                          </p>
-                          <h3 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                            {featured.name}
-                          </h3>
-                          <p className="mt-1.5 line-clamp-2 max-w-lg text-sm leading-relaxed text-white/75">
-                            {featured.description}
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-200 group-hover:bg-white/25">
-                          View facility
-                          <ArrowRight
-                            className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
-                            aria-hidden
-                          />
-                        </span>
-                      </div>
-                    </article>
+                      {selectedFacility.status_label}
+                    </span>
+                    <span className="hidden h-4 w-px bg-line sm:block" aria-hidden />
+                    <span className="text-sm font-medium text-body">
+                      Maximum capacity: {selectedFacility.capacity}
+                    </span>
+                  </div>
+                  <Link
+                    to={'/facilities/' + selectedFacility.id}
+                    className="group inline-flex min-h-11 items-center justify-center gap-2 bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  >
+                    View Facility
+                    <ArrowRight
+                      className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
                   </Link>
                 </div>
-              )}
 
-              <div className="grid content-start gap-5 lg:col-span-4">
-                {secondary.map((facility) => {
-                  const operational = facility.status === 'OPERATIONAL'
-                  return (
-                    <Link
-                      key={facility.id}
-                      to={`/facilities/${facility.id}`}
-                      className="group block"
-                    >
-                      <article className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-line bg-soft transition-all duration-300 hover:border-line-strong hover:shadow-card">
-                        <div
-                          data-facility-side-media
-                          data-clip-reveal
-                          className="absolute inset-0 scale-[1.12]"
-                        >
-                          {facilityPrimaryImageUrl(facility) ? (
-                            <img
-                              src={facilityPrimaryImageUrl(facility) ?? undefined}
-                              alt=""
-                              className="h-full w-full object-cover"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center bg-navy-2 text-white/40">
-                              <Building2 className="size-10" aria-hidden />
-                            </div>
-                          )}
-                        </div>
-                        <div
-                          className="absolute inset-0 bg-navy/45"
-                          aria-hidden
-                        />
-                        <span
-                          className={cn(
-                            'absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold backdrop-blur-md',
-                            operational
-                              ? 'bg-white/90 text-status-available'
-                              : 'bg-white/90 text-status-maintenance',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'size-1.5 rounded-full',
-                              operational ? 'bg-status-available' : 'bg-status-maintenance',
-                            )}
-                            aria-hidden
-                          />
-                          {facility.status_label}
-                        </span>
-                        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                          <h3 className="text-xl font-bold tracking-tight text-white">
-                            {facility.name}
-                          </h3>
-                          <p className="mt-1 flex items-center gap-1.5 text-sm text-white/70">
-                            <Users className="size-4" aria-hidden />
-                            {facility.capacity} capacity
-                          </p>
-                          {facility.description && (
-                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-white/75">
-                              {facility.description}
-                            </p>
-                          )}
-                        </div>
-                      </article>
-                    </Link>
-                  )
-                })}
+                <div className="mt-3 grid gap-2">
+                  <h3 aria-live="polite" className="text-2xl font-bold tracking-tight text-navy sm:text-[1.75rem]">
+                    {selectedFacility.name}
+                  </h3>
+                  {selectedFacility.description && (
+                    <p className="max-w-3xl text-sm leading-6 text-body sm:text-base">
+                      {selectedFacility.description}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
-          )}
+          ) : null}
         </div>
       </section>
 
@@ -692,58 +679,128 @@ export function LandingPage() {
             </Reveal>
           )}
 
-          {equipmentItems.length === 0 ? (
+          {equipmentLoading && equipmentItems.length === 0 ? (
+            <div className="mx-auto mt-14 flex h-[360px] max-w-5xl items-center justify-center sm:h-[430px] lg:h-[480px]">
+              <div className="skeleton aspect-[1.12] w-[min(78vw,360px)] rounded-2xl" aria-hidden />
+            </div>
+          ) : equipmentItems.length === 0 ? (
             <p className="mt-12 text-center text-sm text-muted">
               Equipment inventory is being prepared — check back soon.
             </p>
           ) : (
-            <ul className="mx-auto mt-14 grid max-w-6xl gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {equipmentItems.map((item) => (
-                <li key={item.id} data-equipment-card>
-                  <Link
-                    to={`/equipment/${item.id}`}
-                    className="group flex h-full flex-col"
-                  >
-                    <div className="relative aspect-[4/3] overflow-hidden bg-navy-2">
-                      {equipmentPrimaryImageUrl(item) ? (
-                        <img
-                          data-equipment-media
-                          src={equipmentPrimaryImageUrl(item) ?? undefined}
-                          alt={item.name}
-                          className="absolute inset-0 h-[115%] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                          loading="lazy"
+            <div className="mt-8 sm:mt-10">
+              <div className="mx-auto h-[330px] max-w-[1480px] sm:h-[390px] lg:h-[440px]">
+                <DepthCarousel
+                  items={equipmentCarouselItems}
+                  depth={220}
+                  spread={90}
+                  tilt={22}
+                  tiltDirection="right"
+                  perspective={1400}
+                  visibleCards={4}
+                  falloff={0.2}
+                  blur={6}
+                  autoplay
+                  loop
+                  ariaLabel="Equipment"
+                  itemLabel="equipment item"
+                  fallbackLabel="Equipment photo unavailable"
+                  cardShape="landscape"
+                  imageFit="contain"
+                  onActiveChange={(_index, item) => {
+                    if (typeof item.id === 'number') setActiveEquipmentId(item.id)
+                  }}
+                />
+              </div>
+
+              <div className="mx-auto mt-3 max-w-5xl border-t border-line pt-5 sm:pt-7">
+                <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-10">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+                        {selectedEquipment.category.name}
+                      </span>
+                      <span className="h-1 w-1 rounded-full bg-line-strong" aria-hidden />
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em]',
+                          selectedEquipment.status === 'AVAILABLE'
+                            ? 'text-status-available'
+                            : selectedEquipment.status === 'MAINTENANCE'
+                              ? 'text-status-pending'
+                              : 'text-muted',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'size-2 rounded-full',
+                            selectedEquipment.status === 'AVAILABLE'
+                              ? 'bg-status-available'
+                              : selectedEquipment.status === 'MAINTENANCE'
+                                ? 'bg-status-pending'
+                                : 'bg-muted',
+                          )}
+                          aria-hidden
                         />
-                      ) : (
-                        <div className="absolute inset-0 flex items-end bg-navy-2 p-5 text-white/70">
-                          <span className="text-xs font-semibold uppercase tracking-[0.18em]">
-                            {item.category.name}
-                          </span>
-                        </div>
-                      )}
+                        {selectedEquipment.status_label}
+                      </span>
                     </div>
-                    <div className="flex flex-1 flex-col border-b border-line py-5">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand">
-                        {item.category.name}
+                    <h3
+                      aria-live="polite"
+                      className="mt-3 text-2xl font-bold tracking-tight text-navy sm:text-3xl"
+                    >
+                      {selectedEquipment.name}
+                    </h3>
+                    {selectedEquipment.description && (
+                      <p className="mt-2 max-w-2xl text-sm leading-6 text-body sm:text-base">
+                        {selectedEquipment.description}
                       </p>
-                      <h3 className="mt-2 text-lg font-semibold tracking-tight text-ink transition-colors group-hover:text-brand">
-                        {item.name}
-                      </h3>
-                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-body">
-                        {item.description || 'Available as part of the campus reservation inventory.'}
+                    )}
+                    {equipmentPriceSummary(selectedEquipment) && (
+                      <p className="mt-3 text-sm font-medium text-body">
+                        {equipmentPriceSummary(selectedEquipment)}
                       </p>
-                      <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-5 text-sm">
-                        <span className="font-semibold text-status-available">
-                          {item.availability.available} {pluralizeUnit(item.unit)} available
-                        </span>
-                        <span className="text-muted">
-                          {item.total_quantity} {pluralizeUnit(item.unit)} total
-                        </span>
-                      </div>
-                    </div>
+                    )}
+                  </div>
+
+                  <Link
+                    to={`/equipment/${selectedEquipment.id}`}
+                    className="group inline-flex min-h-11 items-center justify-center gap-2 bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:mt-1"
+                  >
+                    View Equipment
+                    <ArrowRight
+                      className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
                   </Link>
-                </li>
-              ))}
-            </ul>
+                </div>
+
+                <dl className="mt-6 grid grid-cols-2 border-y border-line sm:max-w-xl">
+                  <div className="py-4 pr-4 sm:pr-8">
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Available
+                    </dt>
+                    <dd className="mt-1.5 text-lg font-bold tabular-nums text-status-available">
+                      {selectedEquipment.availability.available}{' '}
+                      <span className="text-sm font-medium text-body">
+                        {pluralizeUnit(selectedEquipment.unit)}
+                      </span>
+                    </dd>
+                  </div>
+                  <div className="border-l border-line py-4 pl-4 sm:pl-8">
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Total inventory
+                    </dt>
+                    <dd className="mt-1.5 text-lg font-bold tabular-nums text-navy">
+                      {selectedEquipment.total_quantity}{' '}
+                      <span className="text-sm font-medium text-body">
+                        {pluralizeUnit(selectedEquipment.unit)}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
           )}
         </div>
       </section>
