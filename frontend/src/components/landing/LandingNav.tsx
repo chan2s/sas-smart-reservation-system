@@ -1,57 +1,45 @@
-import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react'
 import { BrandMark } from '@/components/auth/AuthPanel'
 import { cn } from '@/lib/utils'
 
 /**
- * One navigation item can point at an in-page section (``id``), an
- * application route (``to``), or a landing section reached from another
- * public page (``href``). The landing page and the About page share this
- * header so both feel like the same site.
+ * Public navigation routes are shared across the landing, browse, and detail
+ * pages so the public site keeps one visual identity.
  */
 export type LandingNavItem = {
   label: string
-  id?: string
-  to?: string
-  href?: string
+  to: string
 }
 
 export const LANDING_NAV_ITEMS: LandingNavItem[] = [
-  { label: 'Overview', id: 'overview' },
-  { label: 'Facilities', id: 'facilities' },
-  { label: 'Equipment', id: 'equipment' },
+  { label: 'Overview', to: '/' },
+  { label: 'Facilities', to: '/facilities' },
+  { label: 'Equipment', to: '/equipment' },
   { label: 'About Us', to: '/about' },
 ]
 
-export const ABOUT_NAV_ITEMS: LandingNavItem[] = [
-  { label: 'Overview', href: '/#overview' },
-  { label: 'Facilities', href: '/#facilities' },
-  { label: 'Equipment', href: '/#equipment' },
-  { label: 'About Us', to: '/about' },
-]
+export const ABOUT_NAV_ITEMS = LANDING_NAV_ITEMS
 
-function isActive(item: LandingNavItem, activeSection?: string, activeTo?: string) {
-  if (item.to) return activeTo === item.to
-  if (item.id) return activeSection === item.id
-  return false
+function isActive(item: LandingNavItem, pathname: string) {
+  if (item.to === '/') return pathname === '/'
+  return pathname === item.to || pathname.startsWith(`${item.to}/`)
 }
 
 export function LandingNav({
   items = LANDING_NAV_ITEMS,
-  activeSection,
-  activeTo,
   scrolled,
   menuOpen = false,
   onOpenMenu,
 }: {
   items?: LandingNavItem[]
-  activeSection?: string
-  activeTo?: string
   scrolled: boolean
   menuOpen?: boolean
   onOpenMenu: () => void
 }) {
+  const { pathname } = useLocation()
+
   return (
     <header className="fixed inset-x-0 top-0 z-40">
       <div
@@ -79,7 +67,7 @@ export function LandingNav({
 
           <div className="hidden items-center gap-8 lg:flex">
             {items.map((item) => {
-              const active = isActive(item, activeSection, activeTo)
+              const active = isActive(item, pathname)
               const className = cn(
                 'relative flex flex-col items-center gap-1 text-sm font-medium transition-colors',
                 active
@@ -96,30 +84,16 @@ export function LandingNav({
                 />
               )
 
-              if (item.to) {
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    className={className}
-                  >
-                    {item.label}
-                    {underline}
-                  </Link>
-                )
-              }
-
               return (
-                <a
+                <Link
                   key={item.label}
-                  href={item.href ?? `#${item.id}`}
-                  aria-current={active ? 'true' : undefined}
+                  to={item.to}
+                  aria-current={active ? 'page' : undefined}
                   className={className}
                 >
                   {item.label}
                   {underline}
-                </a>
+                </Link>
               )
             })}
           </div>
@@ -163,6 +137,8 @@ export function MobileMenu({
   onClose: () => void
   items?: LandingNavItem[]
 }) {
+  const { pathname } = useLocation()
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -208,28 +184,17 @@ export function MobileMenu({
             {items.map((item) => {
               const className =
                 'flex items-center justify-between border-t border-[var(--nav-border)] py-4 text-2xl font-semibold tracking-tight text-[var(--nav-foreground)] transition-colors hover:text-[var(--nav-foreground)]'
-              const content = (
-                <>
-                  {item.label}
-                  <ArrowUpRight className="size-5 text-[var(--nav-foreground)]/40" aria-hidden />
-                </>
-              )
-
               return (
                 <li key={item.label}>
-                  {item.to ? (
-                    <Link to={item.to} onClick={onClose} className={className}>
-                      {content}
-                    </Link>
-                  ) : (
-                    <a
-                      href={item.href ?? `#${item.id}`}
-                      onClick={onClose}
-                      className={className}
-                    >
-                      {content}
-                    </a>
-                  )}
+                  <Link
+                    to={item.to}
+                    onClick={onClose}
+                    aria-current={isActive(item, pathname) ? 'page' : undefined}
+                    className={className}
+                  >
+                    {item.label}
+                    <ArrowUpRight className="size-5 text-[var(--nav-foreground)]/40" aria-hidden />
+                  </Link>
                 </li>
               )
             })}
@@ -254,5 +219,32 @@ export function MobileMenu({
         </div>
       </div>
     </div>
+  )
+}
+
+/** One responsive public navbar instance used by every public browse route. */
+export function PublicNavigation() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => setMenuOpen(false), [pathname])
+
+  return (
+    <>
+      <LandingNav
+        scrolled={scrolled}
+        menuOpen={menuOpen}
+        onOpenMenu={() => setMenuOpen(true)}
+      />
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+    </>
   )
 }

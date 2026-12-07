@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { BrandMark } from '@/components/auth/AuthPanel'
 import { ChatWidget } from '@/components/chatbot/ChatWidget'
-import { ABOUT_NAV_ITEMS, LandingNav, MobileMenu } from '@/components/landing/LandingNav'
+import { PublicNavigation } from '@/components/landing/LandingNav'
 import { Eyebrow, Reveal } from '@/components/landing/LandingMotion'
 
 const CAPABILITIES = [
@@ -54,28 +54,13 @@ const PROJECT_FACTS = [
 ]
 
 export function AboutPage() {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [navScrolled, setNavScrolled] = useState(false)
-
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
 
-  useEffect(() => {
-    const onScroll = () => setNavScrolled(window.scrollY > 24)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
   return (
     <div className="bg-white text-ink">
-      <LandingNav
-        items={ABOUT_NAV_ITEMS}
-        activeTo="/about"
-        scrolled={navScrolled}
-        onOpenMenu={() => setMenuOpen(true)}
-      />
+      <PublicNavigation />
 
       {/* ===================================================================
           Hero — the identity statement of GSU RESERVE
@@ -311,12 +296,6 @@ export function AboutPage() {
           </p>
         </div>
       </footer>
-
-      <MobileMenu
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        items={ABOUT_NAV_ITEMS}
-      />
 
       <ChatWidget />
     </div>

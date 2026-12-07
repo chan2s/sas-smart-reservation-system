@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -23,7 +23,7 @@ import {
 } from '@/lib/utils'
 import { BrandMark } from '@/components/auth/AuthPanel'
 import { ChatWidget } from '@/components/chatbot/ChatWidget'
-import { LandingNav, MobileMenu } from '@/components/landing/LandingNav'
+import { PublicNavigation } from '@/components/landing/LandingNav'
 import { Eyebrow, Reveal, prefersReducedMotion } from '@/components/landing/LandingMotion'
 import DepthCarousel from '@/components/facilities/DepthCarousel'
 import type { Equipment } from '@/lib/types'
@@ -154,18 +154,6 @@ export function LandingPage() {
   const { data: equipment, isLoading: equipmentLoading } = useEquipment()
   const { data: stats } = useEquipmentStats()
 
-  const [menuOpen, setMenuOpen] = useState(false)
-  const closeMenu = () => setMenuOpen(false)
-
-  const [navScrolled, setNavScrolled] = useState(false)
-
-  useEffect(() => {
-    const onScroll = () => setNavScrolled(window.scrollY > 24)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
   const activeFacilities = (facilities ?? []).filter((facility) => facility.is_active)
   const facilityCarouselItems = activeFacilities.map((facility) => ({
     id: facility.id,
@@ -189,26 +177,12 @@ export function LandingPage() {
     equipmentItems.find((item) => item.id === activeEquipmentId) ?? equipmentItems[0]
 
   const rootRef = useRef<HTMLDivElement | null>(null)
-  const [activeSection, setActiveSection] = useState('overview')
 
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
 
-    const sections = Array.from(root.querySelectorAll<HTMLElement>('section[id]'))
-    const navObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setActiveSection(entry.target.id)
-        }
-      },
-      { rootMargin: '-40% 0px -50% 0px' },
-    )
-    sections.forEach((section) => navObserver.observe(section))
-
-    if (prefersReducedMotion()) {
-      return () => navObserver.disconnect()
-    }
+    if (prefersReducedMotion()) return
 
     const context = gsap.context(() => {
       const overviewHeading = root.querySelector<HTMLElement>('[data-overview-heading]')
@@ -290,7 +264,6 @@ export function LandingPage() {
     }, root)
 
     return () => {
-      navObserver.disconnect()
       context.revert()
     }
   }, [])
@@ -298,12 +271,7 @@ export function LandingPage() {
   return (
     <div ref={rootRef} className="bg-white text-ink">
       {/* Sticky premium navigation */}
-      <LandingNav
-        activeSection={activeSection}
-        scrolled={navScrolled}
-        menuOpen={menuOpen}
-        onOpenMenu={() => setMenuOpen(true)}
-      />
+      <PublicNavigation />
 
       {/* Hero — original video, editorial typography, and reservation actions. */}
       <section
@@ -996,8 +964,6 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
-
-      <MobileMenu open={menuOpen} onClose={closeMenu} />
 
       {/* Public assistant — public knowledge only until the visitor signs in. */}
       <ChatWidget />
