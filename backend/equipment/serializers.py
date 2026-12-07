@@ -412,6 +412,64 @@ class EquipmentDetailSerializer(EquipmentSerializer):
         return MaintenanceRecordSerializer(record, context=self.context).data
 
 
+class PublicEquipmentSerializer(EquipmentSerializer):
+    """Equipment fields suitable for unauthenticated catalog browsing."""
+
+    status = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+
+    class Meta(EquipmentSerializer.Meta):
+        fields = (
+            "id",
+            "name",
+            "category",
+            "description",
+            "total_quantity",
+            "unit",
+            "pricing_method",
+            "pricing_method_label",
+            "price",
+            "unit_price",
+            "half_day_price",
+            "whole_day_price",
+            "hourly_rate",
+            "package_price",
+            "operator_fee",
+            "status",
+            "status_label",
+            "image",
+            "images",
+            "is_active",
+            "availability",
+        )
+        read_only_fields = fields
+
+    def get_availability(self, obj):
+        """Expose only counts and a public availability state."""
+        availability = equipment_availability(obj, self.context.get("request"))
+        if availability["available"] <= 0:
+            status = "UNAVAILABLE"
+        elif availability["available"] < availability["total"]:
+            status = "PARTIALLY_AVAILABLE"
+        else:
+            status = "AVAILABLE"
+        return {
+            "total": availability["total"],
+            "available": availability["available"],
+            "status": status,
+        }
+
+    def get_status(self, obj):
+        return (
+            "AVAILABLE"
+            if obj.status == Equipment.Status.AVAILABLE
+            else "UNAVAILABLE"
+        )
+
+    def get_status_label(self, obj):
+        return "Available" if obj.status == Equipment.Status.AVAILABLE else "Unavailable"
+
+
 class FacilityResourceSerializer(serializers.ModelSerializer):
     """A facility's own resource, as the reservation form consumes it.
 

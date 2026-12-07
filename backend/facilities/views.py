@@ -2,6 +2,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import SAFE_METHODS, AllowAny
 from rest_framework.response import Response
 
 from accounts.models import AuditLog
@@ -15,6 +16,7 @@ from .serializers import (
     MAX_IMAGES_PER_UPLOAD,
     FacilityImageSerializer,
     FacilitySerializer,
+    PublicFacilitySerializer,
     validate_facility_image,
 )
 
@@ -32,16 +34,16 @@ class FacilityViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
+        is_staff = getattr(self.request.user, "is_gso_staff", False)
 
         # Archived/disabled facilities must not appear in reservation flows by
         # default. Only GSU staff may opt in to see them (e.g. to restore one),
         # and only when they explicitly ask — mirroring EquipmentViewSet.
         # Retrieval stays unfiltered so an archived facility's detail page (and
         # its historical reservations) remains reachable.
-        if self.action == "list" and (
-            params.get("include_inactive") != "true"
-            or not self.request.user.is_gso_staff
-        ):
+        if self.action == "list" and (params.get("include_inactive") != "true" or not is_staff):
+            qs = qs.filter(is_active=True)
+        elif self.action == "retrieve" and not is_staff:
             qs = qs.filter(is_active=True)
 
         facility_type = params.get("type")
@@ -51,6 +53,23 @@ class FacilityViewSet(viewsets.ModelViewSet):
         if status_param:
             qs = qs.filter(status=status_param)
         return qs
+
+    def get_serializer_class(self):
+        if self.action in {"list", "retrieve", "metadata"} and not self.request.user.is_authenticated:
+            return PublicFacilitySerializer
+        return FacilitySerializer
+
+    def get_permissions(self):
+        # Public visitors may only read the active facility catalog. Gallery
+        # management, resource configuration, and all writes remain protected.
+        public_options = {"facility-list", "facility-detail"}
+        route_name = getattr(self.request.resolver_match, "url_name", "")
+        if (
+            self.action in {"list", "retrieve"}
+            and self.request.method in SAFE_METHODS
+        ) or (self.request.method == "OPTIONS" and route_name in public_options):
+            return [AllowAny()]
+        return super().get_permissions()
 
     # ------------------------------------------------------------------
     # Audit + lifecycle

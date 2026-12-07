@@ -26,7 +26,7 @@ import { ChatWidget } from '@/components/chatbot/ChatWidget'
 import { LandingNav, MobileMenu } from '@/components/landing/LandingNav'
 import { Eyebrow, Reveal, prefersReducedMotion } from '@/components/landing/LandingMotion'
 import DepthCarousel from '@/components/facilities/DepthCarousel'
-import type { Equipment, Facility } from '@/lib/types'
+import type { Equipment } from '@/lib/types'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -85,16 +85,6 @@ function StaggeredHeading({
       ))}
     </h2>
   )
-}
-
-function facilityShowcaseImageUrl(facility: Facility): string | null {
-  const imageUrl = facilityPrimaryImageUrl(facility)
-  const fileName = imageUrl?.split(/[?#]/, 1)[0]?.split('/').pop() ?? ''
-  const isScreenshotUpload = /^screenshot[_-]\d+\.(png|jpe?g|webp)$/i.test(fileName)
-
-  // Older uploads named as browser screenshots are not venue photography. Keep
-  // them out of the public showcase instead of presenting them as facility photos.
-  return imageUrl && !isScreenshotUpload ? imageUrl : null
 }
 
 function equipmentPriceSummary(item: Equipment): string | null {
@@ -179,7 +169,7 @@ export function LandingPage() {
   const activeFacilities = (facilities ?? []).filter((facility) => facility.is_active)
   const facilityCarouselItems = activeFacilities.map((facility) => ({
     id: facility.id,
-    image: facilityShowcaseImageUrl(facility),
+    image: facilityPrimaryImageUrl(facility),
     alt: `${facility.name} facility`,
     label: facility.name,
   }))
@@ -635,7 +625,7 @@ export function LandingPage() {
 
           {stats && (
             <Reveal delay={0.12}>
-              <dl className="mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-4 lg:grid-cols-4">
+              <dl className="mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-4 lg:grid-cols-3">
                 {[
                   {
                     label: 'Equipment types',
@@ -652,12 +642,6 @@ export function LandingPage() {
                     value: stats.available_units,
                     color: 'text-status-available',
                     sub: 'units ready to reserve',
-                  },
-                  {
-                    label: 'Reserved today',
-                    value: stats.reserved_units,
-                    color: 'text-status-approved',
-                    sub: 'units in current reservations',
                   },
                 ].map((stat) => (
                   <div

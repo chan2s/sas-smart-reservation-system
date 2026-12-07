@@ -696,7 +696,8 @@ class ReservationApiTests(TestCase):
         self.assertEqual(catalog.json()[0]["id"], self.facility.id)
         self.assertNotIn("reservation_count", catalog.json()[0])
         self.assertNotIn("has_history", catalog.json()[0])
-        self.assertEqual(self.client.get("/api/facilities/").status_code, 401)
+        public_facility = self.client.get("/api/facilities/")
+        self.assertEqual(public_facility.status_code, 200, public_facility.content)
         resources = self.client.get(
             f"/api/public/reservations/facilities/{self.facility.id}/resources/"
         )

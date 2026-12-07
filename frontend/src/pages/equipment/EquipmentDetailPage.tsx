@@ -50,9 +50,9 @@ export function EquipmentDetailPage() {
   const { id } = useParams()
   const equipmentId = Number(id)
   const { toast } = useToast()
-  const { isStaff, isViewOnly } = useAuth()
+  const { user, isStaff, isViewOnly } = useAuth()
   const { data: item, isLoading, isError, refetch } = useEquipmentItem(equipmentId)
-  const { data: history } = useEquipmentHistory(equipmentId)
+  const { data: history } = useEquipmentHistory(equipmentId, Boolean(user))
   const { data: categories } = useEquipmentCategories()
   const reportIssue = useReportEquipmentIssue(equipmentId)
   const editIssue = useEditEquipmentIssue(equipmentId)
@@ -185,18 +185,20 @@ export function EquipmentDetailPage() {
       <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-              {item.asset_code ? `Asset ${item.asset_code}` : `Equipment #${item.id}`}
-            </p>
+            {isStaff && (
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                {item.asset_code ? `Asset ${item.asset_code}` : `Equipment #${item.id}`}
+              </p>
+            )}
             <EquipmentStatusBadge item={item} />
-            <ConditionBadge condition={item.condition} />
+            {isStaff && <ConditionBadge condition={item.condition} />}
             {!item.is_active && <Badge tone="gray">Archived</Badge>}
           </div>
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink sm:text-[32px]">
             {item.name}
           </h1>
           <p className="mt-1 text-[15px] text-body">
-            {item.category.name} · {item.storage_location || 'No storage location set'}
+            {isStaff ? `${item.category.name} · ${item.storage_location || 'No storage location set'}` : item.category.name}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -241,7 +243,7 @@ export function EquipmentDetailPage() {
               )}
             </>
           )}
-          {!isViewOnly && (
+          {user && !isViewOnly && (
             <Button
               icon={
                 myReport ? <Pencil className="size-4" /> : <TriangleAlert className="size-4" />
@@ -255,15 +257,17 @@ export function EquipmentDetailPage() {
       </div>
 
       {/* Stats */}
-      <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className={`mt-8 grid grid-cols-2 gap-4 ${isStaff ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
         <StatBox label={`Total quantity (${item.unit})`} value={item.total_quantity} />
         <StatBox label="Available" value={availability.available} tone="text-status-available" />
-        <StatBox label="Reserved" value={availability.reserved} tone="text-status-approved" />
-        <StatBox
-          label="Under maintenance"
-          value={availability.under_maintenance}
-          tone="text-status-maintenance"
-        />
+        {isStaff && <>
+          <StatBox label="Reserved" value={availability.reserved ?? 0} tone="text-status-approved" />
+          <StatBox
+            label="Under maintenance"
+            value={availability.under_maintenance ?? 0}
+            tone="text-status-maintenance"
+          />
+        </>}
       </div>
 
       {/* Maintenance warning */}
@@ -359,7 +363,7 @@ export function EquipmentDetailPage() {
           </Card>
 
           {/* Usage history */}
-          <Card>
+          {user && <Card>
             <CardHeader
               title="Reservation usage"
               description="The three most recent completed reservations that used this equipment"
@@ -428,7 +432,7 @@ export function EquipmentDetailPage() {
                 </ul>
               </div>
             )}
-          </Card>
+          </Card>}
         </div>
 
         {/* Right column */}
@@ -451,30 +455,30 @@ export function EquipmentDetailPage() {
                 <dt className="text-muted">Status</dt>
                 <dd className="font-medium text-ink">{item.status_label}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              {isStaff && <div className="flex justify-between gap-4">
                 <dt className="text-muted">Condition</dt>
                 <dd className="font-medium text-ink">{item.condition_label}</dd>
-              </div>
+              </div>}
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">Unit</dt>
                 <dd className="font-medium text-ink">{item.unit}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              {isStaff && <div className="flex justify-between gap-4">
                 <dt className="text-muted">Asset code</dt>
                 <dd className="font-medium text-ink">{item.asset_code || '—'}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
+              </div>}
+              {isStaff && <div className="flex justify-between gap-4">
                 <dt className="text-muted">Storage</dt>
                 <dd className="text-right font-medium text-ink">{item.storage_location || '—'}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
+              </div>}
+              {isStaff && <div className="flex justify-between gap-4">
                 <dt className="text-muted">Open issues</dt>
                 <dd className="font-medium text-ink">{item.open_maintenance ?? 0}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
+              </div>}
+              {isStaff && <div className="flex justify-between gap-4">
                 <dt className="text-muted">Updated</dt>
                 <dd className="font-medium text-ink">{formatDateTime(item.updated_at)}</dd>
-              </div>
+              </div>}
             </dl>
             {item.description && (
               <div className="mt-4 border-t border-line pt-4">
@@ -484,7 +488,7 @@ export function EquipmentDetailPage() {
                 <p className="mt-1.5 text-sm leading-relaxed text-body">{item.description}</p>
               </div>
             )}
-            {item.notes && (
+            {isStaff && item.notes && (
               <div className="mt-4 border-t border-line pt-4">
                 <p className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">Notes</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-body">{item.notes}</p>

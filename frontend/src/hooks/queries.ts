@@ -409,11 +409,11 @@ export function useSaveEquipmentGallery() {
   }
 }
 
-export function useEquipmentHistory(id: number | null) {
+export function useEquipmentHistory(id: number | null, enabled = true) {
   return useQuery({
     queryKey: ['equipment-history', id],
     queryFn: () => endpoints.equipmentHistory(id as number),
-    enabled: id != null,
+    enabled: id != null && enabled,
   })
 }
 

@@ -212,6 +212,7 @@ function EquipmentTableRow({
 }) {
   const palette = equipmentRowPalette(item, index)
   const available = item.availability.available
+  const reserved = item.availability.reserved ?? 0
   const availableClass =
     available === 0
       ? 'text-[#E11D48]'
@@ -282,9 +283,9 @@ function EquipmentTableRow({
         <span className={cn('text-[20px] font-extrabold leading-none tabular-nums', availableClass)}>
           {available}
         </span>
-        {item.availability.reserved > 0 && (
+        {reserved > 0 && (
           <span className="ml-1.5 text-[12px] text-body">
-            · {Math.min(item.availability.reserved, item.total_quantity)} reserved
+            · {Math.min(reserved, item.total_quantity)} reserved
           </span>
         )}
       </td>

@@ -4,7 +4,8 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from reservations.models import ReservationItem
@@ -30,6 +31,7 @@ from .serializers import (
     EquipmentCategorySerializer,
     EquipmentDetailSerializer,
     EquipmentImageSerializer,
+    PublicEquipmentSerializer,
     EquipmentSerializer,
     EquipmentStatsSerializer,
     FacilityResourceSerializer,
@@ -44,6 +46,15 @@ from .services import (
     equipment_usage_history,
     reconcile_status,
 )
+
+
+class PublicEquipmentSearchFilter(SearchFilter):
+    """Do not allow anonymous searches over staff-only inventory identifiers."""
+
+    def get_search_fields(self, view, request):
+        if not request.user.is_authenticated:
+            return ("name", "description", "category__name")
+        return super().get_search_fields(view, request)
 
 
 class EquipmentCategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -68,8 +79,15 @@ class EquipmentViewSet(viewsets.ModelViewSet):
     )
     serializer_class = EquipmentSerializer
     permission_classes = [IsGsoStaffOrReadOnly, IsAccountApprovedOrReadOnly]
+    filter_backends = [PublicEquipmentSearchFilter, OrderingFilter]
     pagination_class = None
-    search_fields = ("name", "description", "storage_location", "asset_code", "category__name")
+    search_fields = (
+        "name",
+        "description",
+        "storage_location",
+        "asset_code",
+        "category__name",
+    )
 
     def get_queryset(self):
         qs = super().get_queryset().annotate(
@@ -85,12 +103,14 @@ class EquipmentViewSet(viewsets.ModelViewSet):
         # Archived equipment must not appear in reservation flows by default.
         # Only GSU staff may opt in to see archived lines (e.g. to restore
         # them), and only when they explicitly ask.
-        if params.get("include_inactive") != "true" or not self.request.user.is_gso_staff:
+        if params.get("include_inactive") != "true" or not getattr(
+            self.request.user, "is_gso_staff", False
+        ):
             qs = qs.filter(is_active=True)
 
         if params.get("category"):
             qs = qs.filter(category_id=params["category"])
-        if params.get("condition"):
+        if params.get("condition") and self.request.user.is_authenticated:
             qs = qs.filter(condition=params["condition"])
         if params.get("status"):
             qs = qs.filter(status=params["status"])
@@ -116,9 +136,28 @@ class EquipmentViewSet(viewsets.ModelViewSet):
         return super().get_object()
 
     def get_serializer_class(self):
+        if self.action in {"list", "retrieve", "metadata"} and not self.request.user.is_authenticated:
+            return PublicEquipmentSerializer
         if self.action == "retrieve":
             return EquipmentDetailSerializer
         return EquipmentSerializer
+
+    def get_permissions(self):
+        # Only the public catalog reads are anonymous. Maintenance, history,
+        # image management, and every write retain the original permissions.
+        public_actions = {"list", "retrieve", "stats"}
+        route_name = getattr(self.request.resolver_match, "url_name", "")
+        public_options = {
+            "equipment-list",
+            "equipment-detail",
+            "equipment-stats",
+        }
+        if (
+            self.request.method in SAFE_METHODS
+            and self.action in public_actions
+        ) or (self.request.method == "OPTIONS" and route_name in public_options):
+            return [AllowAny()]
+        return super().get_permissions()
 
     def perform_create(self, serializer):
         equipment = serializer.save()
@@ -453,7 +492,13 @@ class EquipmentViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"])
     def stats(self, request):
-        return Response(equipment_stats(request))
+        stats = equipment_stats(request)
+        if not request.user.is_authenticated:
+            stats = {
+                key: stats[key]
+                for key in ("equipment_types", "total_units", "available_units")
+            }
+        return Response(stats)
 
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):

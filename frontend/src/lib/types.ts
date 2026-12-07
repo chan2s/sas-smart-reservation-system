@@ -397,8 +397,10 @@ export interface EquipmentAvailability {
   total: number
   /** Units free during the selected window (or at-a-glance). */
   available: number
-  reserved: number
-  under_maintenance: number
+  /** Not included in the unauthenticated catalog response. */
+  reserved?: number
+  /** Not included in the unauthenticated catalog response. */
+  under_maintenance?: number
   status: string
 }
 
@@ -580,10 +582,11 @@ export interface EquipmentStats {
   equipment_types: number
   total_units: number
   available_units: number
-  reserved_units: number
-  under_maintenance_units: number
-  unavailable_units: number
-  damaged_records: number
+  /** Internal operational totals are returned to staff only. */
+  reserved_units?: number
+  under_maintenance_units?: number
+  unavailable_units?: number
+  damaged_records?: number
 }
 
 export interface EquipmentHistoryItem {

@@ -35,10 +35,11 @@ export function needsAffiliationOnboarding(
  *   - a relative path like "/media/equipment/sound-system.jpg" or
  *   - an absolute URL in some deployment configurations.
  *
- * During development the Vite dev server proxies "/media" to Django, so a
- * relative "/media/..." path works as-is from the browser. In production the
- * frontend and media may share a host. If the backend returns an absolute URL
- * on a different host, we trust it as-is.
+ * During development the Vite dev server proxies "/media" to Django, and in
+ * production the frontend server exposes the shared media volume at "/media".
+ * Therefore uploaded media paths are made same-origin even when Django
+ * serializes them as absolute URLs (which may contain an internal API host or
+ * an HTTP scheme behind an HTTPS proxy).
  *
  * Defensive normalization: a misconfigured MEDIA_URL (historically "media/"
  * without a leading slash) can make the API emit URLs like
@@ -61,16 +62,12 @@ export function getEquipmentImageUrl(image: string | null | undefined): string |
   try {
     const url = new URL(value, window.location.origin)
 
-    // If the backend already returned a correct media URL, use it as-is.
-    if (url.pathname.startsWith('/media/')) {
-      return url.origin + url.pathname
-    }
-
-    // Salvage a mangled media path (bad MEDIA_URL era): keep everything from
-    // the /media/ segment onward.
+    // Resolve uploaded media through the frontend origin. This keeps URLs
+    // accessible from other devices and avoids mixed-content or internal-host
+    // failures when the API returns an absolute URL from behind a proxy.
     const mediaIndex = url.pathname.indexOf('/media/')
     if (mediaIndex !== -1) {
-      return url.origin + url.pathname.slice(mediaIndex)
+      return url.pathname.slice(mediaIndex) + url.search
     }
 
     // Some deployments may already return an absolute asset URL. Trust it.

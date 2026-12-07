@@ -27,11 +27,11 @@ export function FacilityDetailPage() {
   const { id } = useParams()
   const facilityId = Number(id)
   const navigate = useNavigate()
-  const { isStaff, isViewOnly } = useAuth()
+  const { user, isStaff, isViewOnly } = useAuth()
   const [viewerOpen, setViewerOpen] = useState(false)
   const [viewerIndex, setViewerIndex] = useState(0)
   const { data: facility, isLoading, isError, refetch } = useFacility(facilityId)
-  const { data: reservations } = useReservations({ facility: facilityId })
+  const { data: reservations } = useReservations({ facility: facilityId }, Boolean(user))
   // Resources assigned to THIS facility — the admin-configured list, never
   // the global equipment inventory.
   const { data: resources } = useFacilityResources(facilityId)
@@ -141,14 +141,16 @@ export function FacilityDetailPage() {
                 Manage equipment
               </Button>
             )}
-            <Button variant="outline" icon={<CalendarDays className="size-4" />} onClick={() => navigate('/calendar')}>
-              View calendar
-            </Button>
+            {user && (
+              <Button variant="outline" icon={<CalendarDays className="size-4" />} onClick={() => navigate('/calendar')}>
+                View calendar
+              </Button>
+            )}
             {!isViewOnly && (
               <Button
                 disabled={!reservable}
                 icon={<CalendarDays className="size-4" />}
-                onClick={() => navigate(`/reservations/new?facility=${facility.id}`)}
+                onClick={() => navigate(user ? `/reservations/new?facility=${facility.id}` : '/reserve')}
               >
                 {archived ? 'Unavailable' : 'Reserve this facility'}
               </Button>
@@ -181,48 +183,50 @@ export function FacilityDetailPage() {
             )}
           </Card>
 
-          <Card>
-            <CardHeader
-              title="Current & upcoming reservations"
-              description="Approved and pending requests for this facility"
-            />
-            {upcoming.length === 0 ? (
-              <EmptyState
-                title="No upcoming reservations"
-                description="This facility's calendar is clear for the coming days."
+          {user && (
+            <Card>
+              <CardHeader
+                title="Current & upcoming reservations"
+                description="Approved and pending requests for this facility"
               />
-            ) : (
-              <ul className="mt-4 divide-y divide-line">
-                {upcoming.slice(0, 8).map((reservation) => (
-                  <li key={reservation.id}>
-                    <Link
-                      to={`/reservations/${reservation.id}`}
-                      className="flex items-center gap-4 rounded-lg px-2 py-3 transition-colors hover:bg-soft"
-                    >
-                      <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-soft leading-none">
-                        <span className="text-[13px] font-bold text-ink">
-                          {format(new Date(reservation.date), 'd')}
+              {upcoming.length === 0 ? (
+                <EmptyState
+                  title="No upcoming reservations"
+                  description="This facility's calendar is clear for the coming days."
+                />
+              ) : (
+                <ul className="mt-4 divide-y divide-line">
+                  {upcoming.slice(0, 8).map((reservation) => (
+                    <li key={reservation.id}>
+                      <Link
+                        to={`/reservations/${reservation.id}`}
+                        className="flex items-center gap-4 rounded-lg px-2 py-3 transition-colors hover:bg-soft"
+                      >
+                        <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-soft leading-none">
+                          <span className="text-[13px] font-bold text-ink">
+                            {format(new Date(reservation.date), 'd')}
+                          </span>
+                          <span className="text-[9px] font-semibold uppercase text-muted">
+                            {format(new Date(reservation.date), 'MMM')}
+                          </span>
                         </span>
-                        <span className="text-[9px] font-semibold uppercase text-muted">
-                          {format(new Date(reservation.date), 'MMM')}
-                        </span>
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-ink">
-                          {reservation.event_name}
-                        </p>
-                        <p className="truncate text-xs text-muted">
-                          {formatTime(reservation.start_time)}–{formatTime(reservation.end_time)} ·{' '}
-                          {reservation.requester}
-                        </p>
-                      </div>
-                      <StatusBadge status={reservation.status} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-ink">
+                            {reservation.event_name}
+                          </p>
+                          <p className="truncate text-xs text-muted">
+                            {formatTime(reservation.start_time)}–{formatTime(reservation.end_time)} ·{' '}
+                            {reservation.requester}
+                          </p>
+                        </div>
+                        <StatusBadge status={reservation.status} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
         </div>
 
         {/* Right column */}

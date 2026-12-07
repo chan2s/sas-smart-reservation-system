@@ -13,16 +13,20 @@ Covers the end-to-end admin flow:
 """
 
 import json
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from datetime import date, time
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.files.base import ContentFile
+from django.test import TestCase, override_settings
+from PIL import Image as PilImage
 from rest_framework.test import APIClient
 
 from reservations.models import Reservation
 from reservations.services.availability import check_availability
 
-from .models import Facility, OperatingHour
+from .models import Facility, FacilityImage, OperatingHour
 
 User = get_user_model()
 
@@ -70,9 +74,45 @@ class AdminFacilityManagementTests(TestCase):
         )
         self.assertEqual(response.status_code, 403, response.content)
 
-    def test_unauthenticated_cannot_list_facilities(self):
-        response = self.client.get("/api/facilities/")
-        self.assertIn(response.status_code, (401, 403))
+    def test_public_facility_catalog_reads_are_scoped_and_include_images(self):
+        facility = self._facility(description="A public event space.")
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            image_data = BytesIO()
+            PilImage.new("RGB", (4, 4), color=(37, 99, 235)).save(image_data, format="PNG")
+            FacilityImage.objects.create(
+                facility=facility,
+                image=ContentFile(image_data.getvalue(), name="gymnasium.png"),
+                is_primary=True,
+            )
+
+            listed = self.client.get("/api/facilities/")
+            self.assertEqual(listed.status_code, 200, listed.content)
+            public_facility = next(row for row in listed.json() if row["id"] == facility.id)
+            self.assertTrue(public_facility["images"][0]["url"].endswith("/media/facilities/gymnasium.png"))
+            self.assertNotIn("reservation_count", public_facility)
+            self.assertNotIn("has_history", public_facility)
+            self.assertEqual(self.client.head("/api/facilities/").status_code, 200)
+            self.assertEqual(self.client.options("/api/facilities/").status_code, 200)
+
+            detail = self.client.get(f"/api/facilities/{facility.id}/")
+            self.assertEqual(detail.status_code, 200, detail.content)
+            self.assertEqual(detail.json()["images"][0]["url"], public_facility["images"][0]["url"])
+            self.assertNotIn("reservation_count", detail.json())
+            self.assertNotIn("has_history", detail.json())
+
+            self.assertIn(self.client.post("/api/facilities/", {}, format="json").status_code, (401, 403))
+            self.assertIn(self.client.put(f"/api/facilities/{facility.id}/", {}, format="json").status_code, (401, 403))
+            self.assertIn(self.client.patch(f"/api/facilities/{facility.id}/", {}, format="json").status_code, (401, 403))
+            self.assertIn(self.client.delete(f"/api/facilities/{facility.id}/").status_code, (401, 403))
+
+            self._auth()
+            updated = self.client.patch(
+                f"/api/facilities/{facility.id}/",
+                {"location": "Updated public view"},
+                format="json",
+            )
+            self.assertEqual(updated.status_code, 200, updated.content)
+            self.assertIn("reservation_count", updated.json())
 
     # -- create / read ----------------------------------------------------
 

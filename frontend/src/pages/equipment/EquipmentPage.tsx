@@ -83,20 +83,20 @@ export function EquipmentPage() {
     return (equipment ?? []).filter((item) => {
       switch (statusFilter) {
         case 'AVAILABLE':
-          if (item.status !== 'AVAILABLE' || item.availability.available === 0 || item.availability.reserved > 0)
+          if (item.status !== 'AVAILABLE' || item.availability.available === 0)
             return false
           break
         case 'IN_USE':
-          if (item.availability.reserved === 0) return false
+          if (!isStaff || (item.availability.reserved ?? 0) === 0) return false
           break
         case 'MAINTENANCE':
-          if (item.status !== 'MAINTENANCE' && item.availability.under_maintenance === 0) return false
+          if (item.status !== 'MAINTENANCE' && (item.availability.under_maintenance ?? 0) === 0) return false
           break
         case 'UNAVAILABLE':
           if (item.status === 'AVAILABLE' && item.availability.available > 0) return false
           break
         case 'ARCHIVED':
-          if (item.is_active) return false
+          if (!isStaff || item.is_active) return false
           break
       }
       if (categoryFilter && item.category.id !== Number(categoryFilter)) return false
@@ -105,14 +105,16 @@ export function EquipmentPage() {
         !(
           item.name.toLowerCase().includes(query) ||
           item.category.name.toLowerCase().includes(query) ||
-          item.storage_location.toLowerCase().includes(query) ||
-          item.asset_code.toLowerCase().includes(query)
+          (isStaff && (
+            item.storage_location.toLowerCase().includes(query) ||
+            item.asset_code.toLowerCase().includes(query)
+          ))
         )
       )
         return false
       return true
     })
-  }, [equipment, search, statusFilter, categoryFilter])
+  }, [equipment, search, statusFilter, categoryFilter, isStaff])
 
   function openAdd() {
     setEditing(null)
@@ -129,7 +131,9 @@ export function EquipmentPage() {
       <PageHeader
         eyebrow="GSU Equipment"
         title="Equipment"
-        description="Manage and monitor all equipment and resources available for reservation."
+        description={isStaff
+          ? 'Manage and monitor all equipment and resources available for reservation.'
+          : 'Explore equipment available for campus reservations.'}
         actions={
           isStaff && !isViewOnly ? (
             <Button icon={<Plus className="size-4" />} onClick={openAdd}>
@@ -141,14 +145,16 @@ export function EquipmentPage() {
 
       {/* Stats — full-width rows on phones so labels stay readable (2-up
           crushed "Under Maintenance" to ~50px), 3-up on tablets, 7-up on desktop */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-7">
+      <div className={`mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 ${isStaff ? 'lg:grid-cols-7' : 'lg:grid-cols-3'}`}>
         <EquipmentStat icon={<Package className="size-[18px]" />} label="Equipment Types" value={stats?.equipment_types} suffix="types" />
         <EquipmentStat icon={<Package className="size-[18px]" />} label="Total Units" value={stats?.total_units} suffix="units" />
         <EquipmentStat icon={<CircleCheck className="size-[18px]" />} label="Available today" value={stats?.available_units} suffix="units" accent="text-status-available" />
-        <EquipmentStat icon={<ArrowRight className="size-[18px]" />} label="Reserved today" value={stats?.reserved_units} suffix="units" accent="text-status-approved" />
-        <EquipmentStat icon={<Wrench className="size-[18px]" />} label="Under Maintenance" value={stats?.under_maintenance_units} suffix="units" accent="text-status-maintenance" />
-        <EquipmentStat icon={<PackageX className="size-[18px]" />} label="Unavailable" value={stats?.unavailable_units} suffix="units" accent="text-status-rejected" />
-        <EquipmentStat icon={<TriangleAlert className="size-[18px]" />} label="Damaged" value={stats?.damaged_records} suffix="records" accent="text-status-rejected" />
+        {isStaff && <>
+          <EquipmentStat icon={<ArrowRight className="size-[18px]" />} label="Reserved today" value={stats?.reserved_units} suffix="units" accent="text-status-approved" />
+          <EquipmentStat icon={<Wrench className="size-[18px]" />} label="Under Maintenance" value={stats?.under_maintenance_units} suffix="units" accent="text-status-maintenance" />
+          <EquipmentStat icon={<PackageX className="size-[18px]" />} label="Unavailable" value={stats?.unavailable_units} suffix="units" accent="text-status-rejected" />
+          <EquipmentStat icon={<TriangleAlert className="size-[18px]" />} label="Damaged" value={stats?.damaged_records} suffix="records" accent="text-status-rejected" />
+        </>}
       </div>
 
       {/* Filters */}
@@ -157,7 +163,7 @@ export function EquipmentPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input
             type="search"
-            placeholder="Search equipment, category, location, asset code…"
+            placeholder={isStaff ? 'Search equipment, category, location, asset code…' : 'Search equipment or category…'}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
@@ -172,7 +178,7 @@ export function EquipmentPage() {
             className="w-full sm:w-auto"
           >
             {[
-              ...STATUS_OPTIONS,
+              ...(isStaff ? STATUS_OPTIONS : STATUS_OPTIONS.filter(({ value }) => ['ALL', 'AVAILABLE', 'UNAVAILABLE'].includes(value))),
               ...(isStaff ? [{ value: 'ARCHIVED' as const, label: 'Archived' }] : []),
             ].map((option) => (
               <option key={option.value} value={option.value}>
@@ -243,9 +249,9 @@ export function EquipmentPage() {
                   <th className="px-5 py-3.5">Equipment</th>
                   <th className="px-4 py-3.5">Category</th>
                   <th className="px-4 py-3.5">Total Quantity</th>
-                  <th className="px-4 py-3.5">Reserved</th>
+                  {isStaff && <th className="px-4 py-3.5">Reserved</th>}
                   <th className="px-4 py-3.5">Available</th>
-                  <th className="px-4 py-3.5">Condition</th>
+                  {isStaff && <th className="px-4 py-3.5">Condition</th>}
                   <th className="px-4 py-3.5">Status</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
@@ -294,8 +300,9 @@ export function EquipmentPage() {
       </Card>
 
       <p className="mt-4 text-xs text-muted">
-        Available quantities are calculated from live reservations and open maintenance — they are
-        never manually stored.
+        {isStaff
+          ? 'Available quantities are calculated from live reservations and open maintenance — they are never manually stored.'
+          : 'Availability reflects the current inventory.'}
       </p>
 
       {/* Add / edit modal */}
@@ -369,7 +376,7 @@ function EquipmentTableRow({
               {item.name}
             </Link>
             <p className="mt-0.5 text-xs text-muted">
-              {item.asset_code || item.storage_location || item.category.name}
+              {isStaff ? item.asset_code || item.storage_location || item.category.name : item.category.name}
             </p>
           </div>
         </div>
@@ -378,8 +385,8 @@ function EquipmentTableRow({
       <td className="px-4 py-4 text-sm tabular-nums text-body">
         {item.total_quantity} {item.unit}
       </td>
-      <td className="px-4 py-4 text-sm tabular-nums text-body">
-        {item.availability.reserved > 0 ? (
+      {isStaff && <td className="px-4 py-4 text-sm tabular-nums text-body">
+        {(item.availability.reserved ?? 0) > 0 ? (
           <button
             type="button"
             className="font-medium text-status-approved underline hover:text-status-approved-dark"
@@ -387,12 +394,12 @@ function EquipmentTableRow({
               // @todo: show reservation breakdown modal
             }}
           >
-            {Math.min(item.availability.reserved, item.total_quantity)}
+            {Math.min(item.availability.reserved ?? 0, item.total_quantity)}
           </button>
         ) : (
           <span className="text-muted">—</span>
         )}
-      </td>
+      </td>}
       <td className="px-4 py-4 text-sm tabular-nums text-body">
         <span
           className={cn(
@@ -407,9 +414,9 @@ function EquipmentTableRow({
           {item.availability.available}
         </span>
       </td>
-      <td className="px-4 py-4">
+      {isStaff && <td className="px-4 py-4">
         <ConditionBadge condition={item.condition} />
-      </td>
+      </td>}
       <td className="px-4 py-4">
         <EquipmentStatusBadge item={item} />
       </td>
@@ -494,7 +501,7 @@ function EquipmentMobileRow({
               </Link>
               <p className="mt-0.5 text-xs text-muted">
                 {item.category.name}
-                {item.asset_code ? ` · ${item.asset_code}` : ''}
+                {isStaff && item.asset_code ? ` · ${item.asset_code}` : ''}
               </p>
             </div>
           </div>
@@ -505,10 +512,10 @@ function EquipmentMobileRow({
         <p className="text-[13px] text-body">
           <span className="font-semibold text-ink tabular-nums">{item.total_quantity}</span> total
           {' · '}
-          {item.availability.reserved > 0 && (
+          {isStaff && (item.availability.reserved ?? 0) > 0 && (
             <>
               <span className="text-status-approved">
-                {Math.min(item.availability.reserved, item.total_quantity)} reserved
+                {Math.min(item.availability.reserved ?? 0, item.total_quantity)} reserved
               </span>
               {' · '}
             </>
@@ -527,7 +534,7 @@ function EquipmentMobileRow({
           </span>{' '}
           available
         </p>
-        <ConditionBadge condition={item.condition} />
+        {isStaff && <ConditionBadge condition={item.condition} />}
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
         {isStaff ? (

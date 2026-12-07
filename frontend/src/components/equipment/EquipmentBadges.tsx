@@ -4,7 +4,7 @@ import type { Equipment, EquipmentCondition } from '@/lib/types'
 export function EquipmentStatusBadge({
   item,
 }: {
-  item: Pick<Equipment, 'is_active' | 'status' | 'availability'>
+  item: Pick<Equipment, 'is_active' | 'status' | 'availability' | 'total_quantity'>
 }) {
   if (!item.is_active) return <Badge tone="gray">Archived</Badge>
   
@@ -17,7 +17,7 @@ export function EquipmentStatusBadge({
     case 'PARTIALLY_AVAILABLE':
       return <Badge tone="sky">Partially Available</Badge>
     case 'RESERVED':
-      return <Badge tone="violet">Reserved</Badge>
+      return <Badge tone="brand">Reserved</Badge>
     case 'UNDER_MAINTENANCE':
       return <Badge tone="orange">Under Maintenance</Badge>
     case 'UNAVAILABLE':

@@ -278,3 +278,32 @@ class FacilitySerializer(serializers.ModelSerializer):
         from equipment.services import configured_builtin_tokens_for_facility
 
         return configured_builtin_tokens_for_facility(obj.id)
+
+
+class PublicFacilitySerializer(FacilitySerializer):
+    """Facility details needed by visitors, excluding administrative metadata."""
+
+    class Meta(FacilitySerializer.Meta):
+        fields = (
+            "id",
+            "name",
+            "facility_type",
+            "facility_type_label",
+            "description",
+            "capacity",
+            "location",
+            "image",
+            "images",
+            "rules",
+            "seating_type",
+            "seating_type_label",
+            "built_in_seats",
+            "built_ins",
+            "built_in_amenities",
+            "status",
+            "status_label",
+            "is_active",
+            "availability",
+            "operating_hours",
+        )
+        read_only_fields = fields

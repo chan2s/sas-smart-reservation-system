@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import { PublicBrowseShell } from '@/components/layout/PublicBrowseShell'
 import { PublicShell } from '@/components/layout/PublicShell'
 import { RouteMetadataManager } from '@/components/seo/RouteMetadata'
 import { OfflineBanner } from '@/components/offline/OfflineBanner'
@@ -152,6 +153,12 @@ function Protected() {
   return <AppShell />
 }
 
+/** Use staff navigation for signed-in users and independent public chrome otherwise. */
+function BrowseLayout() {
+  const { user } = useAuth()
+  return user ? <AppShell /> : <PublicBrowseShell><Outlet /></PublicBrowseShell>
+}
+
 /**
  * Blocks a not-approved (view-only) account from a prohibited action form
  * reached directly by URL. Backend enforcement is authoritative; this keeps
@@ -227,6 +234,12 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route element={<BrowseLayout />}>
+          <Route path="/facilities" element={<FacilitiesPage />} />
+          <Route path="/facilities/:id" element={<FacilityDetailPage />} />
+          <Route path="/equipment" element={<EquipmentPage />} />
+          <Route path="/equipment/:id" element={<EquipmentDetailPage />} />
+        </Route>
         <Route path="/reserve" element={<OrganizationSelectionPage />} />
         <Route
           path="/reserve/:organizationType"
@@ -265,8 +278,6 @@ export default function App() {
               </RequireApproved>
             }
           />
-          <Route path="/facilities" element={<FacilitiesPage />} />
-          <Route path="/facilities/:id" element={<FacilityDetailPage />} />
           <Route
             path="/facilities/:id/resources"
             element={
@@ -314,8 +325,6 @@ export default function App() {
             }
           />
           <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/equipment" element={<EquipmentPage />} />
-          <Route path="/equipment/:id" element={<EquipmentDetailPage />} />
           <Route path="/analytics" element={<RequireStaff><AnalyticsPage /></RequireStaff>} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
