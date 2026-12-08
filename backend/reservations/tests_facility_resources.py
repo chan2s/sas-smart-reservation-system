@@ -790,3 +790,172 @@ class FixedFacilityEquipmentAvailabilityTests(TestCase):
         approve_reservation(later_event, self.admin)
         later_event.refresh_from_db()
         self.assertEqual(later_event.status, Reservation.Status.APPROVED)
+
+
+class FixedSoundSystemAvailabilityTests(TestCase):
+    """The installed Sound System remains available at its assigned venues."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.requester = User.objects.create_user(
+            username="fixed-sound-requester",
+            password="pass12345",
+            role=User.Role.REQUESTER,
+        )
+        self.admin = User.objects.create_user(
+            username="fixed-sound-admin",
+            password="pass12345",
+            role=User.Role.ADMIN,
+        )
+        self.gym = Facility.objects.create(
+            name="Gymnasium", facility_type=Facility.FacilityType.GYMNASIUM
+        )
+        self.avr = Facility.objects.create(
+            name="Audio-Visual Room", facility_type=Facility.FacilityType.AVR
+        )
+        self.dorm = Facility.objects.create(
+            name="Dorm Cafeteria", facility_type=Facility.FacilityType.CAFETERIA
+        )
+        self.day = timezone.localdate() + timedelta(days=2)
+        for facility in (self.gym, self.avr, self.dorm):
+            OperatingHour.objects.create(
+                facility=facility,
+                day_of_week=self.day.weekday(),
+                open_time=time(8, 0),
+                close_time=time(22, 0),
+            )
+        category = EquipmentCategory.objects.create(name="Sound Systems")
+        self.sound_system = Equipment.objects.create(
+            name="Sound System",
+            category=category,
+            total_quantity=1,
+            unit="package",
+            pricing_method=Equipment.PricingMethod.PACKAGE,
+            package_price=1000,
+            operator_fee=500,
+        )
+        self.gym_resource = FacilityResource.objects.create(
+            facility=self.gym,
+            equipment=self.sound_system,
+            quantity=1,
+            allocation_type=FacilityResource.AllocationType.FIXED,
+        )
+        self.avr_resource = FacilityResource.objects.create(
+            facility=self.avr,
+            equipment=self.sound_system,
+            quantity=1,
+            allocation_type=FacilityResource.AllocationType.FIXED,
+        )
+        # Preserve the legacy assignment while ensuring it does not make the
+        # fixed physical system available at a facility where it is not installed.
+        self.dorm_resource = FacilityResource.objects.create(
+            facility=self.dorm,
+            equipment=self.sound_system,
+            quantity=1,
+        )
+        self.existing = Reservation.objects.create(
+            requester=self.requester,
+            event_name="Existing Gymnasium sound request",
+            event_type=Reservation.EventType.SEMINAR,
+            facility=self.gym,
+            date=self.day,
+            start_time=time(9, 0),
+            end_time=time(17, 0),
+            status=Reservation.Status.APPROVED,
+        )
+        ReservationItem.objects.create(
+            reservation=self.existing,
+            equipment=self.sound_system,
+            quantity=1,
+        )
+
+    def _availability(self, facility, **params):
+        response = self.client.get(
+            f"/api/public/reservations/facilities/{facility.id}/resources/", params
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return next(
+            row for row in response.json()["resources"]
+            if row["equipment_id"] == self.sound_system.id
+        )
+
+    def test_prior_and_overlapping_events_do_not_consume_fixed_sound_system(self):
+        from reservations.services.availability import check_availability
+
+        for date, start, end in (
+            (self.day + timedelta(days=1), time(9, 0), time(17, 0)),
+            (self.day, time(10, 0), time(12, 0)),
+        ):
+            report = check_availability(
+                self.gym.id,
+                date,
+                start,
+                end,
+                [{"equipment_id": self.sound_system.id, "quantity": 1}],
+            )
+            self.assertEqual(report["items"][0]["available"], 1)
+        row = self._availability(
+            self.gym,
+            date=self.day.isoformat(),
+            start="10:00",
+            end="12:00",
+        )
+        self.assertEqual(row["allocation_type"], "FIXED")
+        self.assertEqual(row["availability"]["reserved"], 0)
+        self.assertEqual(row["availability"]["available"], 1)
+
+    def test_sound_system_respects_facility_maintenance_and_admin_parity(self):
+        from equipment.models import MaintenanceRecord
+
+        params = {
+            "date": self.day.isoformat(),
+            "start": "10:00",
+            "end": "12:00",
+        }
+        admin_response = self.client.get(
+            f"/api/equipment/{self.sound_system.id}/", params
+        )
+        gym_row = self._availability(self.gym, **params)
+        avr_row = self._availability(self.avr, **params)
+        dorm_row = self._availability(self.dorm, **params)
+        self.assertEqual(admin_response.status_code, 200, admin_response.content)
+        self.assertEqual(admin_response.json()["availability"]["available"], 1)
+        self.assertEqual(gym_row["availability"]["available"], 1)
+        self.assertEqual(avr_row["availability"]["available"], 1)
+        self.assertEqual(dorm_row["availability"]["available"], 0)
+        self.assertEqual(self.dorm_resource.allocation_type, "RESERVABLE")
+
+        MaintenanceRecord.objects.create(
+            equipment=self.sound_system,
+            quantity=1,
+            issue_type=MaintenanceRecord.IssueType.MAINTENANCE,
+            description="Sound System service",
+            status=MaintenanceRecord.Status.OPEN,
+        )
+        maintenance_row = self._availability(self.gym, **params)
+        self.assertEqual(maintenance_row["availability"]["available"], 0)
+        self.assertEqual(maintenance_row["availability"]["under_maintenance"], 1)
+
+    def test_approval_accepts_fixed_sound_system_and_keeps_pricing(self):
+        from reservations.services.workflow import approve_reservation
+
+        pending = Reservation.objects.create(
+            requester=self.requester,
+            event_name="Second Gymnasium sound request",
+            event_type=Reservation.EventType.SEMINAR,
+            facility=self.gym,
+            date=self.day,
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status=Reservation.Status.PENDING,
+        )
+        ReservationItem.objects.create(
+            reservation=pending,
+            equipment=self.sound_system,
+            quantity=1,
+        )
+        approve_reservation(pending, self.admin)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, Reservation.Status.APPROVED)
+        self.assertEqual(self.sound_system.package_price, 1000)
+        self.assertEqual(self.sound_system.operator_fee, 500)
