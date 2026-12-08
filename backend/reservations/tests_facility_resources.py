@@ -91,25 +91,33 @@ class FacilityResourceTestCase(TestCase):
         )
 
         # Deterministic facility/overtime rates (idempotent against the
-        # default-rates data migration).
-        PricingRule.objects.get_or_create(
+        # default-rates data migration). The identity must include the rental
+        # period and the (empty) category: the catalog migration stores a
+        # separate rate per period, so a partial lookup matches several rows.
+        PricingRule.objects.update_or_create(
             fee_type=PricingRule.FeeType.FACILITY,
             facility_type=Facility.FacilityType.GYMNASIUM,
+            rental_period="",
+            equipment_category=None,
             defaults={
                 "label": "Gymnasium",
                 "unit": PricingRule.Unit.FLAT,
                 "unit_price": "5000.00",
                 "included_hours": 9,
+                "is_active": True,
             },
         )
-        PricingRule.objects.get_or_create(
+        PricingRule.objects.update_or_create(
             fee_type=PricingRule.FeeType.OVERTIME,
             facility_type=Facility.FacilityType.GYMNASIUM,
+            rental_period="",
+            equipment_category=None,
             defaults={
                 "label": "Gymnasium Overtime",
                 "unit": PricingRule.Unit.HOUR,
                 "unit_price": "300.00",
                 "included_hours": 9,
+                "is_active": True,
             },
         )
 
@@ -198,6 +206,21 @@ class FacilityResourceTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 201, response.content)
 
+    def test_duplicate_equipment_lines_cannot_overbook_inventory(self):
+        self._auth()
+        duplicate_items = [
+            {"equipment_id": self.gym_sound.id, "quantity": 3},
+            {"equipment_id": self.gym_sound.id, "quantity": 3},
+        ]
+        response = self.client.post(
+            "/api/reservations/",
+            self._payload(self.gym, duplicate_items),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("items", response.json())
+        self.assertFalse(Reservation.objects.exists())
+
     # -- Test 4: availability / conflicts ---------------------------------
 
     def test_second_reservation_cannot_use_unavailable_resource(self):
@@ -275,7 +298,9 @@ class FacilityResourceTestCase(TestCase):
         self.assertFalse(
             any(line["fee_type"] == "OPERATOR" for line in quote["fees"])
         )
-        self.assertEqual(self._money(quote["total"]), "5000.00")
+        # 13:00–17:00 is a four-hour (half-day) booking: ₱2,500 official rate
+        # plus the ₱500 environmental fee. No operator service is charged.
+        self.assertEqual(self._money(quote["total"]), "3000.00")
 
     def test_operator_required_forces_the_fee(self):
         resource = FacilityResource.objects.get(
@@ -294,9 +319,9 @@ class FacilityResourceTestCase(TestCase):
         )
         self.assertTrue(any(line["fee_type"] == "OPERATOR" for line in quote["fees"]))
 
-    # -- Test 7: overtime -------------------------------------------------
+    # -- Test 7: whole-day rate + operator --------------------------------
 
-    def test_overtime_plus_operator_total(self):
+    def test_whole_day_plus_operator_total(self):
         quote = quote_fees(
             Reservation.RequesterType.EXTERNAL,
             facility=self.gym,
@@ -306,12 +331,11 @@ class FacilityResourceTestCase(TestCase):
             start_time=time(8, 0),
             end_time=time(19, 0),
         )
-        # 9 included hours + 2 overtime hours = ₱5,000 + ₱600 + ₱500 operator.
-        self.assertEqual(self._money(quote["total"]), "6100.00")
-        overtime = next(
-            line for line in quote["fees"] if line["fee_type"] == "OVERTIME"
-        )
-        self.assertEqual(self._money(overtime["quantity"]), "2.00")
+        # An 11-hour booking selects the official whole-day facility rate
+        # (₱5,000) plus the ₱500 operator service and ₱500 environmental fee.
+        # Overtime is no longer a separate line: the unified catalog replaced
+        # it with whole-day / half-day / per-hour facility rates.
+        self.assertEqual(self._money(quote["total"]), "6000.00")
 
     def test_internal_requester_never_charged_for_facility_resource(self):
         quote = quote_fees(
@@ -369,3 +393,400 @@ class FacilityResourceRecommendationTests(TestCase):
         recommended_ids = {row["equipment_id"] for row in gym_recs}
         self.assertIn(self.gym_sound.id, recommended_ids)
         self.assertNotIn(self.avr_projector.id, recommended_ids)
+
+
+class SharedEquipmentAvailabilityTests(TestCase):
+    """A physical unit shared by facilities is only blocked for overlaps."""
+
+    def test_shared_equipment_tracks_overlapping_windows_across_facilities(self):
+        requester = User.objects.create_user(
+            username="shared-equipment-booker",
+            password="pass12345",
+            role=User.Role.REQUESTER,
+        )
+        gym = Facility.objects.create(
+            name="Gymnasium", facility_type=Facility.FacilityType.GYMNASIUM
+        )
+        dorm = Facility.objects.create(
+            name="Dorm Cafeteria", facility_type=Facility.FacilityType.OTHER
+        )
+        category = EquipmentCategory.objects.create(name="Shared Equipment")
+        led_wall = Equipment.objects.create(
+            name="Shared LED Wall", category=category, total_quantity=1
+        )
+        FacilityResource.objects.create(facility=gym, equipment=led_wall)
+        FacilityResource.objects.create(facility=dorm, equipment=led_wall)
+        day = timezone.localdate() + timedelta(days=7)
+        OperatingHour.objects.create(
+            facility=dorm,
+            day_of_week=day.weekday(),
+            open_time=time(8, 0),
+            close_time=time(22, 0),
+        )
+        reservation = Reservation.objects.create(
+            requester=requester,
+            event_name="Gymnasium LED Wall use",
+            event_type=Reservation.EventType.SEMINAR,
+            facility=gym,
+            date=day,
+            start_time=time(9, 0),
+            end_time=time(17, 0),
+            status=Reservation.Status.APPROVED,
+        )
+        ReservationItem.objects.create(
+            reservation=reservation, equipment=led_wall, quantity=1
+        )
+
+        windows = (
+            (day, time(9, 0), time(17, 0), 0),
+            (day, time(9, 0), time(13, 0), 0),
+            (day, time(13, 0), time(17, 0), 0),
+            (day, time(17, 0), time(18, 0), 1),
+            (day + timedelta(days=1), time(9, 0), time(17, 0), 1),
+        )
+        for target_day, start, end, expected in windows:
+            with self.subTest(day=target_day, start=start, end=end):
+                report = check_availability(
+                    dorm.id,
+                    target_day,
+                    start,
+                    end,
+                    [{"equipment_id": led_wall.id, "quantity": 1}],
+                )
+                item = next(
+                    row
+                    for row in report["items"]
+                    if row["equipment_id"] == led_wall.id
+                )
+                self.assertEqual(item["available"], expected)
+
+        response = APIClient().post(
+            "/api/public/reservations/submit/",
+            {
+                "facility_id": dorm.id,
+                "date": day.isoformat(),
+                "start_time": "09:00",
+                "end_time": "17:00",
+                "event_name": "Dorm Cafeteria event",
+                "event_type": "SEMINAR",
+                "organization": "Community Event Group",
+                "organization_type": "COMMUNITY",
+                "purpose": "Reserve the shared LED Wall",
+                "expected_participants": 20,
+                "contact_person": "Jordan Rivera",
+                "contact_email": "jordan@example.org",
+                "contact_phone": "09171234567",
+                "requester_type": "EXTERNAL",
+                "items": [{"equipment_id": led_wall.id, "quantity": 1}],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409, response.content)
+
+
+class PartialScheduleResourceAvailabilityTests(TestCase):
+    """Availability for a chosen date belongs to THAT date.
+
+    The public form refreshes a facility's resources as soon as a date is
+    picked, before both times exist. That intermediate state must describe the
+    selected date (its allocations), never silently fall back to today's
+    unrelated reservations.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.requester = User.objects.create_user(
+            username="partial-schedule-requester",
+            password="pass12345",
+            role=User.Role.REQUESTER,
+        )
+        self.facility = Facility.objects.create(
+            name="Dorm Cafeteria", facility_type=Facility.FacilityType.CAFETERIA
+        )
+        category = EquipmentCategory.objects.create(name="Visuals")
+        self.led_wall = Equipment.objects.create(
+            name="LED Wall", category=category, total_quantity=1
+        )
+        FacilityResource.objects.create(
+            facility=self.facility, equipment=self.led_wall, quantity=1
+        )
+        self.day = timezone.localdate() + timedelta(days=5)
+        approved = Reservation.objects.create(
+            requester=self.requester,
+            event_name="Approved LED Wall use",
+            event_type=Reservation.EventType.SEMINAR,
+            facility=self.facility,
+            date=self.day,
+            start_time=time(9, 0),
+            end_time=time(17, 0),
+            status=Reservation.Status.APPROVED,
+        )
+        ReservationItem.objects.create(
+            reservation=approved, equipment=self.led_wall, quantity=1
+        )
+
+    def _availability(self, **params):
+        response = self.client.get(
+            f"/api/public/reservations/facilities/{self.facility.id}/resources/",
+            params,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(
+            item
+            for item in response.json()["resources"]
+            if item["equipment_id"] == self.led_wall.id
+        )
+        return row["availability"]
+
+    def test_date_only_selection_counts_that_days_allocations(self):
+        availability = self._availability(date=self.day.isoformat())
+        self.assertEqual(availability["reserved"], 1)
+        self.assertEqual(availability["available"], 0)
+
+    def test_date_only_selection_leaves_other_dates_available(self):
+        other_day = (self.day + timedelta(days=1)).isoformat()
+        self.assertEqual(self._availability(date=other_day)["available"], 1)
+
+    def test_same_day_window_after_the_allocation_is_available(self):
+        availability = self._availability(
+            date=self.day.isoformat(), start="18:00", end="20:00"
+        )
+        self.assertEqual(availability["available"], 1)
+
+    def test_admin_and_public_equipment_availability_match_for_the_same_window(self):
+        params = {
+            "date": self.day.isoformat(),
+            "start": "09:00",
+            "end": "17:00",
+        }
+        admin_equipment = self.client.get(
+            f"/api/equipment/{self.led_wall.id}/", params
+        )
+        self.assertEqual(admin_equipment.status_code, 200, admin_equipment.content)
+        public_resource = self._availability(**params)
+
+        self.assertEqual(admin_equipment.json()["availability"]["available"], 0)
+        self.assertEqual(public_resource["available"], 0)
+        self.assertEqual(public_resource["reserved"], 1)
+
+        # An approved allocation on another date must not reduce either view.
+        free_day = self.day + timedelta(days=1)
+        free_params = {**params, "date": free_day.isoformat()}
+        admin_free = self.client.get(
+            f"/api/equipment/{self.led_wall.id}/", free_params
+        )
+        public_free = self._availability(**free_params)
+        self.assertEqual(admin_free.json()["availability"]["available"], 1)
+        self.assertEqual(public_free["available"], 1)
+
+    def test_admin_and_public_availability_respect_half_day_time_overlap(self):
+        before_event = {
+            "date": self.day.isoformat(),
+            "start": "08:00",
+            "end": "10:00",
+        }
+        after_event = {
+            "date": self.day.isoformat(),
+            "start": "17:00",
+            "end": "20:00",
+        }
+        for window, expected in ((before_event, 0), (after_event, 1)):
+            admin = self.client.get(
+                f"/api/equipment/{self.led_wall.id}/", window
+            )
+            public = self._availability(**window)
+            self.assertEqual(admin.status_code, 200, admin.content)
+            self.assertEqual(admin.json()["availability"]["available"], expected)
+            self.assertEqual(public["available"], expected)
+
+    def test_open_maintenance_blocks_the_unit_on_an_otherwise_free_day(self):
+        from equipment.models import MaintenanceRecord
+
+        free_day = (self.day + timedelta(days=2)).isoformat()
+        self.assertEqual(self._availability(date=free_day)["available"], 1)
+
+        MaintenanceRecord.objects.create(
+            equipment=self.led_wall,
+            quantity=1,
+            issue_type=MaintenanceRecord.IssueType.MAINTENANCE,
+            description="Panel repair",
+            status=MaintenanceRecord.Status.OPEN,
+        )
+        availability = self._availability(date=free_day)
+        self.assertEqual(availability["under_maintenance"], 1)
+        self.assertEqual(availability["available"], 0)
+
+
+class FixedFacilityEquipmentAvailabilityTests(TestCase):
+    """Installed equipment stays available despite historical event requests."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.requester = User.objects.create_user(
+            username="fixed-led-wall-requester",
+            password="pass12345",
+            role=User.Role.REQUESTER,
+        )
+        self.admin = User.objects.create_user(
+            username="fixed-led-wall-admin",
+            password="pass12345",
+            role=User.Role.ADMIN,
+        )
+        self.gym = Facility.objects.create(
+            name="Gymnasium", facility_type=Facility.FacilityType.GYMNASIUM
+        )
+        self.dorm = Facility.objects.create(
+            name="Dorm Cafeteria", facility_type=Facility.FacilityType.CAFETERIA
+        )
+        self.day = timezone.localdate() + timedelta(days=2)
+        for facility in (self.gym, self.dorm):
+            OperatingHour.objects.create(
+                facility=facility,
+                day_of_week=self.day.weekday(),
+                open_time=time(8, 0),
+                close_time=time(22, 0),
+            )
+        category = EquipmentCategory.objects.create(name="Fixed Visual Equipment")
+        self.led_wall = Equipment.objects.create(
+            name="LED Wall", category=category, total_quantity=1, unit="package"
+        )
+        self.gym_resource = FacilityResource.objects.create(
+            facility=self.gym,
+            equipment=self.led_wall,
+            quantity=1,
+            allocation_type=FacilityResource.AllocationType.FIXED,
+        )
+        # This mirrors a duplicate legacy assignment: a fixed installation at
+        # the Gymnasium must not become reservable at another facility.
+        self.dorm_resource = FacilityResource.objects.create(
+            facility=self.dorm,
+            equipment=self.led_wall,
+            quantity=1,
+        )
+        self.existing = Reservation.objects.create(
+            requester=self.requester,
+            event_name="Existing Gymnasium event",
+            event_type=Reservation.EventType.SEMINAR,
+            facility=self.gym,
+            date=self.day,
+            start_time=time(9, 0),
+            end_time=time(17, 0),
+            status=Reservation.Status.APPROVED,
+        )
+        ReservationItem.objects.create(
+            reservation=self.existing,
+            equipment=self.led_wall,
+            quantity=1,
+        )
+
+    def _public_availability(self, facility, **params):
+        response = self.client.get(
+            f"/api/public/reservations/facilities/{facility.id}/resources/",
+            params,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(
+            row
+            for row in response.json()["resources"]
+            if row["equipment_id"] == self.led_wall.id
+        )
+        return row
+
+    def test_existing_reservation_does_not_consume_fixed_led_wall(self):
+        row = self._public_availability(
+            self.gym,
+            date=self.day.isoformat(),
+            start="09:00",
+            end="17:00",
+        )
+        self.assertEqual(row["allocation_type"], "FIXED")
+        self.assertEqual(row["availability"]["available"], 1)
+        self.assertEqual(row["availability"]["reserved"], 0)
+
+    def test_fixed_led_wall_remains_available_for_other_dates_and_overlaps(self):
+        from reservations.services.availability import check_availability
+
+        other_day = self.day + timedelta(days=1)
+        other_day_report = check_availability(
+            self.gym.id,
+            other_day,
+            time(9, 0),
+            time(17, 0),
+            [{"equipment_id": self.led_wall.id, "quantity": 1}],
+        )
+        overlapping_report = check_availability(
+            self.gym.id,
+            self.day,
+            time(10, 0),
+            time(12, 0),
+            [{"equipment_id": self.led_wall.id, "quantity": 1}],
+        )
+        self.assertEqual(other_day_report["items"][0]["available"], 1)
+        self.assertEqual(overlapping_report["items"][0]["available"], 1)
+        self.assertEqual(overlapping_report["items"][0]["status"], "AVAILABLE")
+        # Facility reservations still obey the existing no-overlapping-events rule.
+        self.assertFalse(overlapping_report["overall"]["ok"])
+
+    def test_fixed_equipment_is_blocked_by_open_maintenance(self):
+        from equipment.models import MaintenanceRecord
+
+        MaintenanceRecord.objects.create(
+            equipment=self.led_wall,
+            quantity=1,
+            issue_type=MaintenanceRecord.IssueType.MAINTENANCE,
+            description="LED wall service",
+            status=MaintenanceRecord.Status.OPEN,
+        )
+        row = self._public_availability(
+            self.gym,
+            date=(self.day + timedelta(days=1)).isoformat(),
+        )
+        self.assertEqual(row["availability"]["available"], 0)
+        self.assertEqual(row["availability"]["under_maintenance"], 1)
+
+    def test_fixed_equipment_is_only_available_at_its_assigned_facility(self):
+        row = self._public_availability(
+            self.dorm,
+            date=self.day.isoformat(),
+            start="09:00",
+            end="17:00",
+        )
+        self.assertEqual(self.dorm_resource.allocation_type, "RESERVABLE")
+        self.assertEqual(row["availability"]["available"], 0)
+
+    def test_admin_and_public_availability_agree_for_fixed_installation(self):
+        params = {
+            "date": self.day.isoformat(),
+            "start": "09:00",
+            "end": "17:00",
+        }
+        admin_response = self.client.get(
+            f"/api/equipment/{self.led_wall.id}/", params
+        )
+        public_row = self._public_availability(self.gym, **params)
+        self.assertEqual(admin_response.status_code, 200, admin_response.content)
+        self.assertEqual(admin_response.json()["availability"]["available"], 1)
+        self.assertEqual(public_row["availability"]["available"], 1)
+
+    def test_fixed_resource_approval_ignores_prior_equipment_allocation(self):
+        from reservations.services.workflow import approve_reservation
+
+        later_event = Reservation.objects.create(
+            requester=self.requester,
+            event_name="Later Gymnasium event",
+            event_type=Reservation.EventType.SEMINAR,
+            facility=self.gym,
+            date=self.day,
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status=Reservation.Status.PENDING,
+        )
+        ReservationItem.objects.create(
+            reservation=later_event,
+            equipment=self.led_wall,
+            quantity=1,
+        )
+
+        approve_reservation(later_event, self.admin)
+        later_event.refresh_from_db()
+        self.assertEqual(later_event.status, Reservation.Status.APPROVED)

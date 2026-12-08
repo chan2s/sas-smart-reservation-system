@@ -426,8 +426,11 @@ export const api = {
   verifyOrganization: (id: number, action: OrganizationVerificationAction, notes = '') =>
     api.post<Organization>(`/api/auth/organizations/${id}/verify/`, { action, notes }),
   /** Returning-booker phone lookup (OTP-gated; no details before verify). */
-  bookerLookup: (phone: string) =>
-    api.post<BookerLookupResponse>('/api/public/reservations/booker-lookup/', { phone }),
+  bookerLookup: (phone: string, requester_type: 'CAMPUS' | 'EXTERNAL' = 'EXTERNAL') =>
+    api.post<BookerLookupResponse>('/api/public/reservations/booker-lookup/', {
+      phone,
+      requester_type,
+    }),
   bookerResend: (verification_session: string) =>
     api.post<BookerLookupResponse>('/api/public/reservations/booker-resend/', {
       verification_session,

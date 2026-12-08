@@ -30,6 +30,56 @@ from reservations.services import expiration
 logger = logging.getLogger(__name__)
 
 
+class AvailabilityConflictError(ValueError):
+    """Raised when a pending reservation no longer fits its original slot."""
+
+    def __init__(self, report):
+        self.report = report
+        super().__init__("Availability changed before this reservation could be approved.")
+
+
+def _lock_and_validate_reservation_availability(reservation):
+    """Serialize approvals for shared resources and recheck before committing.
+
+    Pending requests intentionally do not consume inventory. That means the
+    final approval transition must revalidate under locks: otherwise two staff
+    approvals could commit the same last equipment unit at once.
+    """
+    from equipment.models import Equipment
+    from reservations.models import ReservationItem
+    from reservations.services.availability import check_availability
+    from facilities.models import Facility
+
+    equipment_ids = list(
+        ReservationItem.objects.filter(reservation_id=reservation.pk)
+        .order_by("equipment_id")
+        .values_list("equipment_id", flat=True)
+        .distinct()
+    )
+    # Consistent lock order serializes competing approvals without deadlocks.
+    Facility.objects.select_for_update().get(pk=reservation.facility_id)
+    list(
+        Equipment.objects.select_for_update()
+        .filter(pk__in=equipment_ids)
+        .order_by("pk")
+    )
+    items = list(
+        ReservationItem.objects.filter(reservation_id=reservation.pk)
+        .order_by("equipment_id", "pk")
+        .values("equipment_id", "quantity")
+    )
+    report = check_availability(
+        reservation.facility_id,
+        reservation.date,
+        reservation.start_time,
+        reservation.end_time,
+        items,
+        exclude_id=reservation.pk,
+    )
+    if not report["overall"]["ok"]:
+        raise AvailabilityConflictError(report)
+
+
 class CheckInNotOpenError(Exception):
     """Raised when a check-in is attempted before the 3-hour window opens.
 
@@ -344,6 +394,7 @@ def auto_approve(reservation, actor, message=""):
             raise ValueError(
                 "This reservation has expired and can no longer be approved."
             )
+        _lock_and_validate_reservation_availability(locked)
         from_status = locked.status
         locked.status = Reservation.Status.APPROVED
         locked.approved_by = actor
@@ -415,6 +466,7 @@ def approve_reservation(reservation, actor, comment=""):
         from_status = locked.status
         if locked.status != Reservation.Status.PENDING:
             raise ValueError("Only pending reservations can be approved.")
+        _lock_and_validate_reservation_availability(locked)
         locked.status = Reservation.Status.APPROVED
         locked.approved_by = actor
         locked.approved_at = timezone.now()

@@ -11,8 +11,7 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
-from equipment.models import Equipment, MaintenanceRecord, EquipmentPackage, EquipmentPackageComponent
-from equipment.services import facility_resource_limits
+from equipment.models import EquipmentPackage, EquipmentPackageComponent
 
 
 def package_availability(
@@ -59,7 +58,7 @@ def package_availability(
         }
     """
     from reservations.models import Reservation
-    from reservations.services.availability import reserved_quantities, maintenance_quantities
+    from reservations.services.availability import equipment_availability_map
     
     package = EquipmentPackage.objects.filter(pk=package_id, is_active=True).first()
     if not package:
@@ -73,12 +72,15 @@ def package_availability(
             "problems": ["Package not found or inactive"],
         }
     
-    # Get reserved and maintenance quantities
-    reserved = reserved_quantities(target_date, start_time, end_time, exclude_reservation_id)
-    maintenance = maintenance_quantities()
-    
-    # Get facility-specific resource limits if configured
-    limits = facility_resource_limits(facility_id) if facility_id else {}
+    # Use the shared equipment policy so fixed facility installations do not
+    # consume package inventory and maintenance applies consistently.
+    availability_map = equipment_availability_map(
+        target_date,
+        start_time,
+        end_time,
+        exclude_reservation_id,
+        facility_id=facility_id,
+    )
     
     component_results = []
     min_available_packages = None
@@ -90,17 +92,10 @@ def package_availability(
         
         # Query available inventory for this component
         total_qty = equipment.total_quantity
-        reserved_qty = reserved.get(eq_id, 0)
-        maintenance_qty = maintenance.get(eq_id, 0)
-        
-        # Respect equipment status
-        if equipment.status != Equipment.Status.AVAILABLE:
-            available_qty = 0
-        else:
-            available_qty = max(total_qty - reserved_qty - maintenance_qty, 0)
-            # Apply facility-specific limits if configured
-            if facility_id and eq_id in limits:
-                available_qty = min(available_qty, limits[eq_id])
+        snapshot = availability_map.get(eq_id, {})
+        reserved_qty = snapshot.get("reserved", 0)
+        maintenance_qty = snapshot.get("under_maintenance", 0)
+        available_qty = snapshot.get("available", 0)
         
         # Calculate how many complete packages this component can support
         if required_qty > 0:

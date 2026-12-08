@@ -12,7 +12,7 @@ from datetime import datetime, time as time_cls, timedelta
 
 from django.db.models import Sum
 
-from equipment.models import Equipment, MaintenanceRecord
+from equipment.models import Equipment, FacilityResource, MaintenanceRecord
 from equipment.services import configured_builtin_tokens_for_facility, facility_has_resources, facility_resource_limits
 from facilities.models import Facility, OperatingHour
 from reservations.models import Reservation
@@ -91,16 +91,56 @@ def equipment_availability_map(target_date, start, end, exclude_id=None, facilit
     """
     reserved = reserved_quantities(target_date, start, end, exclude_id)
     maintenance = maintenance_quantities()
+    fixed_assignments = list(
+        FacilityResource.objects.filter(
+            allocation_type=FacilityResource.AllocationType.FIXED,
+            equipment__is_active=True,
+        ).select_related("equipment")
+    )
+    fixed_by_equipment = {}
+    for assignment in fixed_assignments:
+        fixed_by_equipment.setdefault(assignment.equipment_id, []).append(assignment)
     has_facility_resources = bool(facility_id) and facility_has_resources(facility_id)
     limits = facility_resource_limits(facility_id) if has_facility_resources else {}
     result = {}
     for eq in Equipment.objects.filter(is_active=True).only(
         "id", "name", "total_quantity", "condition", "status"
     ):
-        reserved_qty = reserved.get(eq.id, 0)
+        fixed_rows = fixed_by_equipment.get(eq.id, [])
+        # A fixed installation is not checked out to each event. Its old
+        # reservation items remain historical records but consume no quantity.
+        reserved_qty = 0 if fixed_rows else reserved.get(eq.id, 0)
         maint_qty = maintenance.get(eq.id, 0)
         if eq.status != Equipment.Status.AVAILABLE:
             available_qty = 0
+        elif fixed_rows:
+            if facility_id:
+                local_fixed_rows = [
+                    row for row in fixed_rows if row.facility_id == facility_id
+                ]
+                if not local_fixed_rows:
+                    # An assignment elsewhere identifies a permanently
+                    # installed item; a duplicate legacy assignment cannot
+                    # make it available at another facility.
+                    fixed_limit = 0
+                else:
+                    fixed_limit = sum(
+                        row.effective_quantity
+                        for row in local_fixed_rows
+                        if row.is_active
+                        and row.status == FacilityResource.Status.AVAILABLE
+                    )
+            else:
+                fixed_limit = sum(
+                    row.effective_quantity
+                    for row in fixed_rows
+                    if row.is_active
+                    and row.status == FacilityResource.Status.AVAILABLE
+                )
+            available_qty = max(
+                min(eq.total_quantity, fixed_limit) - maint_qty,
+                0,
+            )
         elif has_facility_resources and eq.id not in limits:
             # Not a resource of this facility.
             available_qty = 0

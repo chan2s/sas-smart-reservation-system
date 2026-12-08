@@ -100,6 +100,21 @@ describe('DetailsStep reservation form presentation', () => {
     expect(screen.getByLabelText('Contact phone')).toHaveAttribute('aria-invalid', 'false')
   })
 
+  it('gives public bookers organization guidance without referring to a profile', () => {
+    renderDetailsStep({ reservingAs: '', publicReservation: true })
+
+    expect(screen.getByText('No organization selected')).toBeInTheDocument()
+    expect(screen.getByText(/Select or enter an organization in the Organization step\./)).toBeInTheDocument()
+    expect(screen.queryByText(/add one in your profile/i)).not.toBeInTheDocument()
+  })
+
+  it('shows the verified organization name for a public reservation', () => {
+    renderDetailsStep({ reservingAs: 'College of Arts and Sciences', publicReservation: true })
+
+    expect(screen.getByText('College of Arts and Sciences')).toBeInTheDocument()
+    expect(screen.queryByText(/add one in your profile/i)).not.toBeInTheDocument()
+  })
+
   it('accepts positive whole numbers only for expected participants', () => {
     // The step is fully controlled; a tiny holder supplies the state the
     // wizard page would, so typed values actually stick.
@@ -196,6 +211,54 @@ describe('DetailsStep reservation form presentation', () => {
     expect(
       screen.getByRole('button', { name: 'View details of Presentation Projector' }),
     ).toBeInTheDocument()
+  })
+
+  it('explains when equipment is reserved during the selected schedule', () => {
+    renderDetailsStep({
+      equipment: [
+        {
+          ...resource(22, 'LED Wall'),
+          total_quantity: 1,
+          availability: {
+            total: 1,
+            available: 0,
+            reserved: 1,
+            under_maintenance: 0,
+            status: 'UNAVAILABLE',
+          },
+        },
+      ],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add other equipment' }))
+
+    expect(screen.getByText(/reserved for this schedule/)).toBeInTheDocument()
+  })
+
+  it('does not report a count from another schedule before the times are chosen', () => {
+    renderDetailsStep({
+      scheduleComplete: false,
+      equipment: [
+        {
+          ...resource(22, 'LED Wall'),
+          total_quantity: 1,
+          availability: {
+            total: 1,
+            available: 0,
+            reserved: 1,
+            under_maintenance: 0,
+            status: 'UNAVAILABLE',
+          },
+        },
+      ],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add other equipment' }))
+
+    expect(
+      screen.getAllByText('Choose your date and time to see availability.').length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText(/0 of 1 package available/)).not.toBeInTheDocument()
   })
 
   it('asks the requester to complete event details before showing recommendations', () => {

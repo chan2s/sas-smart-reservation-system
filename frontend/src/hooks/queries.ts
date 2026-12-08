@@ -951,11 +951,12 @@ export function useMyAffiliation() {
  *
  * The list is stable, so it is cached for the session.
  */
-export function useInternalOrganizations() {
+export function useInternalOrganizations(enabled = true) {
   return useQuery({
     queryKey: ['internal-organizations'],
     queryFn: () => api.internalOrganizations(),
     staleTime: 30 * 60 * 1000,
+    enabled,
   })
 }
 
@@ -1071,15 +1072,17 @@ export function useVerifyOrganization() {
 // ---------------------------------------------------------------------------
 
 /**
- * Start a returning-booker lookup via phone number.
+ * Start a returning-booker lookup via phone number and requester type.
  *
  * Returns a verification session ID and sends an OTP to the email on file.
- * Raises BookerLookupError if no saved reservation with that phone is found
- * (without revealing whether the phone exists in the system).
+ * Saved details are only released after the verification step succeeds.
  */
 export function useStartBookerLookup() {
   return useMutation({
-    mutationFn: (phone: string) => api.bookerLookup(phone),
+    mutationFn: ({ phone, requester_type }: {
+      phone: string
+      requester_type: 'CAMPUS' | 'EXTERNAL'
+    }) => api.bookerLookup(phone, requester_type),
   })
 }
 

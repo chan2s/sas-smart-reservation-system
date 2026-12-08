@@ -50,8 +50,8 @@ def _email_on_file(organization, reservation) -> str:
     return ""
 
 
-def start_lookup(phone: str):
-    """Create an OTP challenge for the saved booker matching ``phone``.
+def start_lookup(phone: str, requester_type: str = "EXTERNAL"):
+    """Create an OTP challenge for the saved booker matching ``phone`` and type.
 
     Returns ``(verification, otp, email)``. Raises :class:`BookerLookupError`
     when no successful reservation can be matched, without revealing whether
@@ -61,7 +61,7 @@ def start_lookup(phone: str):
     if not canonical:
         raise BookerLookupError("Enter a valid Philippine mobile number.")
 
-    organization, reservation = organization_for_phone(canonical)
+    organization, reservation = organization_for_phone(canonical, requester_type)
     if organization is None and reservation is None:
         raise BookerLookupError(
             "We couldn't find saved details for that number.", status_code=404
@@ -84,6 +84,7 @@ def start_lookup(phone: str):
         verification = BookerLookupVerification.objects.create(
             phone=canonical,
             organization=organization,
+            matched_reservation=reservation,
             contact_person=(reservation.contact_person or "")[:120]
             if reservation
             else (organization.contact_person or "")[:120],
@@ -184,7 +185,6 @@ def details_for(verification) -> dict:
     
     Includes organization summary and recent reservation history.
     """
-    from django.db.models import Count, Q
     from reservations.models import Reservation
     
     organization = verification.organization
@@ -202,20 +202,22 @@ def details_for(verification) -> dict:
         # Get all reservations for this organization
         reservations = organization.organization_reservations.select_related(
             "facility"
-        ).order_by("-created_at")
+        ).order_by("-created_at", "-pk")
         
         # Calculate summary statistics
-        all_reservations = reservations.count()
-        pending_count = reservations.filter(status__in=[
-            Reservation.Status.PENDING, 
-            Reservation.Status.APPROVED
-        ]).count()
+        all_reservations = reservations.values("pk").distinct().count()
+        pending_statuses = [Reservation.Status.PENDING]
+        # ACTIVE is the checked-in phase of an approved reservation.
+        approved_statuses = [Reservation.Status.APPROVED, Reservation.Status.ACTIVE]
+        pending_count = reservations.filter(
+            status__in=pending_statuses
+        ).values("pk").distinct().count()
         approved_count = reservations.filter(
-            status=Reservation.Status.APPROVED
-        ).count()
+            status__in=approved_statuses
+        ).values("pk").distinct().count()
         completed_count = reservations.filter(
             status=Reservation.Status.COMPLETED
-        ).count()
+        ).values("pk").distinct().count()
         rejected_count = reservations.filter(
             status__in=[
                 Reservation.Status.REJECTED,
@@ -223,7 +225,7 @@ def details_for(verification) -> dict:
                 Reservation.Status.EXPIRED,
                 Reservation.Status.NO_SHOW,
             ]
-        ).count()
+        ).values("pk").distinct().count()
         
         result["reservation_summary"] = {
             "total": all_reservations,
@@ -233,10 +235,7 @@ def details_for(verification) -> dict:
             "rejected": rejected_count,
         }
         
-        # Define pending statuses once for consistency
-        pending_statuses = [Reservation.Status.PENDING, Reservation.Status.APPROVED]
-        
-        # Get pending reservations first (ordered by newest first)
+        # Keep the pending list aligned with the exclusive Pending count.
         pending = reservations.filter(
             status__in=pending_statuses
         ).order_by("-created_at").values(
@@ -250,11 +249,9 @@ def details_for(verification) -> dict:
         )
         result["pending_reservations"] = list(pending)
         
-        # Get recent reservations (last 5), EXCLUDING pending reservations
-        # This ensures recent history never includes pending/approved reservations
-        recent = reservations.exclude(
-            status__in=pending_statuses
-        ).order_by("-created_at")[:5].values(
+        # Include pending, approved, completed, and rejected reservations in
+        # history. The UI shows the newest five first and can reveal the rest.
+        recent = reservations.values(
             "id",
             "reservation_id",
             "event_name",
@@ -325,6 +322,23 @@ def apply_booker_updates(reservation, token: str):
         return None
 
     organization = verification.organization
+    matched = verification.matched_reservation if verification.matched_reservation_id else None
+    if (
+        organization is None
+        and matched is not None
+        and reservation.organization_ref_id
+        and matched.requester_type == reservation.requester_type
+        and normalize_organization_name(matched.organization)
+        == normalize_organization_name(
+            reservation.organization_ref.organization_name
+        )
+    ):
+        # A legacy reservation with no FK can be repaired after OTP only when
+        # its saved name matches the organization validated for this booking.
+        organization = reservation.organization_ref
+        verification.organization = organization
+        verification.save(update_fields=["organization", "updated_at"])
+
     same_organization = bool(
         organization
         and normalize_organization_name(reservation.organization)
@@ -332,6 +346,16 @@ def apply_booker_updates(reservation, token: str):
     )
     if same_organization:
         reservation.organization_ref = organization
+        if (
+            matched is not None
+            and matched.requester_type == reservation.requester_type
+            and matched.organization_ref_id is None
+            and normalize_organization_name(matched.organization)
+            == normalize_organization_name(organization.organization_name)
+        ):
+            matched.organization_ref = organization
+            matched.organization = organization.organization_name
+            matched.save(update_fields=["organization_ref", "organization"])
     return link_reservation_organization(
         reservation,
         create=True,

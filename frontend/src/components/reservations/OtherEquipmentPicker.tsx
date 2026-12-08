@@ -29,6 +29,7 @@ export function OtherEquipmentPicker({
   operatorSelections,
   onOperatorChange,
   loading,
+  availabilityKnown = true,
 }: {
   equipment: ReservableResource[]
   items: Record<number, number>
@@ -37,6 +38,8 @@ export function OtherEquipmentPicker({
   operatorSelections?: Record<number, boolean>
   onOperatorChange?: (equipmentId: number, selected: boolean) => void
   loading?: boolean
+  /** False while the requester has not chosen the date AND both times yet. */
+  availabilityKnown?: boolean
 }) {
   // Clicking an equipment item opens its image so requesters can identify the
   // physical resource before reserving it.
@@ -76,6 +79,14 @@ export function OtherEquipmentPicker({
             {itemsInCategory.map((item) => {
               const requested = items[item.id] ?? 0
               const available = item.availability.available
+              const unavailableReason =
+                item.availability.reserved && item.availability.under_maintenance
+                  ? 'reserved or under maintenance for this schedule'
+                  : item.availability.reserved
+                    ? 'reserved for this schedule'
+                    : item.availability.under_maintenance
+                      ? 'under maintenance'
+                      : 'unavailable for this schedule'
               return (
                 <div
                   key={item.id}
@@ -114,12 +125,23 @@ export function OtherEquipmentPicker({
                       <p className="truncate text-sm font-medium text-ink group-hover:text-brand">
                         {item.name}
                       </p>
+                      {item.allocation_type === 'FIXED' && (
+                        <span className="mt-1 inline-flex rounded-full border border-brand/20 bg-brand-soft px-2 py-0.5 text-[10px] font-medium text-brand">
+                          Fixed facility equipment
+                        </span>
+                      )}
                       <p className="mt-0.5 text-xs text-body">
-                        {available} of {item.total_quantity} {item.unit}{item.total_quantity === 1 ? '' : 's'} available
-                        {item.availability.status !== 'AVAILABLE' &&
-                          item.availability.status !== 'PARTIAL' && (
-                            <span className="text-status-rejected"> · unavailable now</span>
-                          )}
+                        {availabilityKnown ? (
+                          <>
+                            {available} of {item.total_quantity} {item.unit}{item.total_quantity === 1 ? '' : 's'} available
+                            {item.availability.status !== 'AVAILABLE' &&
+                              item.availability.status !== 'PARTIAL' && (
+                                <span className="text-status-rejected"> · {unavailableReason}</span>
+                              )}
+                          </>
+                        ) : (
+                          'Choose your date and time to see availability.'
+                        )}
                       </p>
                       <span className="mt-0.5 inline-block text-[11px] font-medium text-brand">
                         View image →
@@ -128,6 +150,7 @@ export function OtherEquipmentPicker({
                     <QuantityStepper
                       value={requested}
                       max={available}
+                      disabled={!availabilityKnown}
                       label={item.name}
                       onChange={(next) => onQuantity(item.id, next, available)}
                     />

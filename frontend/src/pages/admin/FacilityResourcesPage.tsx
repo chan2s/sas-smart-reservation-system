@@ -17,7 +17,12 @@ import {
   useFacilityResourceAssignments,
   useUpdateFacilityResource,
 } from '@/hooks/queries'
-import type { Equipment, FacilityResource, FacilityResourceStatus } from '@/lib/types'
+import type {
+  Equipment,
+  FacilityResource,
+  FacilityResourceAllocationType,
+  FacilityResourceStatus,
+} from '@/lib/types'
 import { PageHeader, EmptyState, Skeleton } from '@/components/ui/Misc'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Field, Input, Select } from '@/components/ui/Form'
@@ -171,6 +176,11 @@ export function FacilityResourcesPage() {
                         <Badge tone={STATUS_TONE[resource.status]}>
                           {resource.status_label}
                         </Badge>
+                        <Badge tone="gray">
+                          {resource.allocation_type === 'FIXED'
+                            ? 'Fixed facility equipment'
+                            : 'Reservable equipment'}
+                        </Badge>
                         {!resource.is_active && <Badge tone="gray">Deactivated</Badge>}
                       </div>
                       <p className="mt-0.5 text-xs text-muted">
@@ -308,6 +318,9 @@ function ResourceConfigForm({
 }) {
   const [quantity, setQuantity] = useState(String(resource.quantity))
   const [status, setStatus] = useState<FacilityResourceStatus>(resource.status)
+  const [allocationType, setAllocationType] = useState<FacilityResourceAllocationType>(
+    resource.allocation_type ?? 'RESERVABLE',
+  )
   const [additionalFee, setAdditionalFee] = useState(resource.additional_fee)
   const [operatorAvailable, setOperatorAvailable] = useState(resource.operator_available)
   const [operatorRequired, setOperatorRequired] = useState(resource.operator_required)
@@ -316,6 +329,23 @@ function ResourceConfigForm({
 
   return (
     <div className="mt-3 grid gap-3 rounded-lg bg-soft p-3 sm:grid-cols-2">
+      <Field
+        label="Equipment allocation"
+        htmlFor={`allocation-type-${resource.id}`}
+        hint="Fixed equipment stays installed here and remains available across events."
+      >
+        <Select
+          id={`allocation-type-${resource.id}`}
+          value={allocationType}
+          onChange={(event) =>
+            setAllocationType(event.target.value as FacilityResourceAllocationType)
+          }
+        >
+          <option value="RESERVABLE">Reservable equipment</option>
+          <option value="FIXED">Fixed facility equipment</option>
+        </Select>
+      </Field>
+
       <Field
         label="Quantity at this facility"
         htmlFor={`quantity-${resource.id}`}
@@ -411,6 +441,7 @@ function ResourceConfigForm({
           onClick={() =>
             onSave({
               quantity: Number(quantity) || 0,
+              allocation_type: allocationType,
               status,
               additional_fee: additionalFee,
               operator_available: operatorAvailable,

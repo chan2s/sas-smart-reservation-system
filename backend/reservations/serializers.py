@@ -826,6 +826,7 @@ class _ReservationCreateMixin:
         # check below additionally rejects requests beyond what the window
         # can actually supply (409), so a forged "quantity: 99999" cannot
         # slip through by manipulating the recommendation prefill.
+        seen_equipment_ids = set()
         for item in attrs.get("items", []):
             try:
                 quantity = int(item.get("quantity", 1))
@@ -838,6 +839,16 @@ class _ReservationCreateMixin:
                     {"items": "Quantities must be at least 1."}
                 )
             equipment_id = item.get("equipment_id")
+            if equipment_id is not None:
+                try:
+                    normalized_equipment_id = int(equipment_id)
+                except (TypeError, ValueError):
+                    normalized_equipment_id = equipment_id
+                if normalized_equipment_id in seen_equipment_ids:
+                    raise serializers.ValidationError(
+                        {"items": "Each equipment item can only be listed once."}
+                    )
+                seen_equipment_ids.add(normalized_equipment_id)
             if not equipment_id or not Equipment.objects.filter(
                 pk=equipment_id, is_active=True
             ).exists():

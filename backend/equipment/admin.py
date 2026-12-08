@@ -184,6 +184,7 @@ class FacilityResourceAdmin(admin.ModelAdmin):
     list_display = (
         "equipment",
         "facility",
+        "allocation_type",
         "quantity",
         "status",
         "additional_fee",
@@ -192,7 +193,7 @@ class FacilityResourceAdmin(admin.ModelAdmin):
         "is_recommendable",
         "is_active",
     )
-    list_filter = ("facility", "status", "is_active", "operator_available", "is_recommendable")
+    list_filter = ("facility", "allocation_type", "status", "is_active", "operator_available", "is_recommendable")
     search_fields = ("equipment__name", "facility__name", "description")
     autocomplete_fields = ("equipment", "facility")
     readonly_fields = (
@@ -207,7 +208,14 @@ class FacilityResourceAdmin(admin.ModelAdmin):
         (
             "Resource",
             {
-                "fields": ("equipment", "facility", "quantity", "status", "description"),
+                "fields": (
+                    "equipment",
+                    "facility",
+                    "allocation_type",
+                    "quantity",
+                    "status",
+                    "description",
+                ),
                 "description": _configured_builtin_description,
             },
         ),

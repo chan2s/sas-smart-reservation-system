@@ -5,6 +5,7 @@ import type { FacilityResource } from '@/lib/types'
 
 const hooksState = vi.hoisted(() => ({
   deleteResource: vi.fn(),
+  updateResource: vi.fn(),
 }))
 
 vi.mock('@/hooks/queries', () => ({
@@ -15,7 +16,7 @@ vi.mock('@/hooks/queries', () => ({
   }),
   useEquipment: () => ({ data: [], isLoading: false }),
   useCreateFacilityResource: () => ({ mutateAsync: vi.fn() }),
-  useUpdateFacilityResource: () => ({ mutateAsync: vi.fn() }),
+  useUpdateFacilityResource: () => ({ mutateAsync: hooksState.updateResource }),
   useDeleteFacilityResource: () => ({ mutateAsync: hooksState.deleteResource }),
 }))
 
@@ -33,6 +34,7 @@ function resourceFixture(): FacilityResource {
     category: { name: 'Audio Visual' },
     status: 'AVAILABLE',
     status_label: 'Available',
+    allocation_type: 'RESERVABLE',
     quantity: 2,
     total_quantity: 5,
     operator_available: true,
@@ -100,5 +102,31 @@ describe('FacilityResourcesPage — removing an assignment', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Could not remove the resource.')
     expect(screen.getByText('Remove resource?')).toBeTruthy()
+  })
+})
+
+describe('FacilityResourcesPage — allocation type', () => {
+  it('lets staff mark an assignment as fixed facility equipment', async () => {
+    hooksState.updateResource.mockResolvedValue(undefined)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Equipment allocation'), {
+      target: { value: 'FIXED' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(hooksState.updateResource).toHaveBeenCalledWith({
+        id: 7,
+        quantity: 2,
+        allocation_type: 'FIXED',
+        status: 'AVAILABLE',
+        additional_fee: undefined,
+        operator_available: true,
+        operator_required: false,
+        operator_fee: '150.00',
+        is_active: true,
+      }),
+    )
   })
 })

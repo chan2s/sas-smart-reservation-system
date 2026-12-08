@@ -1232,6 +1232,14 @@ class BookerLookupVerification(models.Model):
         blank=True,
         related_name="booker_lookup_verifications",
     )
+    matched_reservation = models.ForeignKey(
+        "reservations.Reservation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="booker_lookup_verifications",
+        help_text="Reservation matched by the verified phone lookup, used to repair a missing organization link after the next successful submission.",
+    )
     contact_person = models.CharField(max_length=120, blank=True)
     contact_email = models.EmailField(blank=True)
     otp_hash = models.CharField(max_length=256)

@@ -506,6 +506,8 @@ export interface ReservableResource {
   unit: string
   status: string
   status_label: string
+  /** Facility installation behavior; absent on the global equipment shape. */
+  allocation_type?: FacilityResourceAllocationType
   /** Optional location shown in the image lightbox (Equipment only). */
   storage_location?: string
   image: string | null
@@ -515,6 +517,7 @@ export interface ReservableResource {
 
 /** Facility-side availability status set by staff. */
 export type FacilityResourceStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'MAINTENANCE' | 'DAMAGED'
+export type FacilityResourceAllocationType = 'RESERVABLE' | 'FIXED'
 
 /**
  * One resource/equipment item assigned to a specific facility.
@@ -534,6 +537,7 @@ export interface FacilityResource {
   condition: EquipmentCondition
   condition_label: string
   equipment_status: EquipmentStatus
+  allocation_type: FacilityResourceAllocationType
   status: FacilityResourceStatus
   status_label: string
   /** Units assigned to this facility (0 inherits the global inventory). */
@@ -565,6 +569,7 @@ export interface FacilityResource {
 export interface FacilityResourcePayload {
   facility: number
   equipment: number
+  allocation_type?: FacilityResourceAllocationType
   /** Units at this facility; 0 inherits the equipment's total inventory. */
   quantity?: number
   status?: FacilityResourceStatus

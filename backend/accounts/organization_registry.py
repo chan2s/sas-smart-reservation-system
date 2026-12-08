@@ -310,20 +310,26 @@ def link_reservation_organization(
     return organization
 
 
-def organization_for_phone(phone: str):
+def organization_for_phone(phone: str, requester_type: str = "EXTERNAL"):
     """Most recent reserving organization associated with a phone number.
 
     The phone is only a *lookup convenience*: nothing is returned until the
     caller proves control of the email on file with an OTP. Successful
     submissions are the only source, so abandoned/invalid attempts (which
-    never create a reservation) cannot be discovered here.
+    never create a reservation) cannot be discovered here. The requester type
+    is part of the lookup boundary so identical phone numbers can never cross
+    between internal and external booker profiles.
     """
     from django.db.models import Q
 
+    from accounts.models import Organization
     from reservations.models import Reservation
 
     variants = phone_lookup_variants(phone)
-    if not variants:
+    if not variants or requester_type not in {
+        Reservation.RequesterType.CAMPUS,
+        Reservation.RequesterType.EXTERNAL,
+    }:
         return None, None
     query = Q()
     for value in variants:
@@ -333,8 +339,24 @@ def organization_for_phone(phone: str):
         # Legacy rows may contain formatting characters; match the significant
         # digits as a fallback without ever using the phone as an identity key.
         query |= Q(contact_phone__endswith=canonical[-10:])
+    reservations = Reservation.objects.filter(query, organization__gt="")
+    if requester_type == Reservation.RequesterType.CAMPUS:
+        reservations = reservations.filter(
+            requester_type=Reservation.RequesterType.CAMPUS,
+        ).filter(
+            Q(organization_ref__isnull=True)
+            | Q(organization_ref__organization_type=Organization.OrganizationType.INTERNAL)
+        )
+    else:
+        reservations = reservations.filter(
+            requester_type=Reservation.RequesterType.EXTERNAL,
+        ).filter(
+            Q(organization_ref__isnull=True)
+            | ~Q(organization_ref__organization_type=Organization.OrganizationType.INTERNAL)
+        )
+
     reservation = (
-        Reservation.objects.filter(query, organization__gt="")
+        reservations
         .select_related("organization_ref")
         .order_by("-created_at")
         .first()
@@ -344,9 +366,24 @@ def organization_for_phone(phone: str):
 
     organization = reservation.organization_ref
     if organization is None:
+        # Older public reservations may only have the organization name
+        # snapshot. Resolve that snapshot within the requester's organization
+        # type so a verified Internal booker can recover the managed record
+        # without ever matching an External record (or creating a new one).
+        organization_type = (
+            Organization.OrganizationType.INTERNAL
+            if requester_type == Reservation.RequesterType.CAMPUS
+            else organization_type_from_reservation_type(
+                reservation.organization_type
+            )
+        )
         organization, _created = resolve_organization(
             reservation.organization,
-            organization_type_from_reservation_type(reservation.organization_type),
+            organization_type,
             create=False,
         )
+    if organization is not None:
+        is_internal = organization.organization_type == Organization.OrganizationType.INTERNAL
+        if (requester_type == Reservation.RequesterType.CAMPUS) != is_internal:
+            return None, None
     return organization, reservation

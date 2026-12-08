@@ -658,6 +658,8 @@ class ReservationApiTests(TestCase):
             self.assertEqual(reservation.contact_email, "jordan@example.org")
             self.assertEqual(reservation.contact_phone, "09171234567")
             self.assertEqual(reservation.status, Reservation.Status.PENDING)
+            if payload["requester_type"] == Reservation.RequesterType.CAMPUS:
+                self.assertEqual(reservation.organization_ref, self.campus_organization)
 
         self.assertEqual(Reservation.objects.count(), 2)
         self.assertEqual(self.client.get("/api/reservations/").status_code, 401)
@@ -906,6 +908,43 @@ class ReservationApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "APPROVED")
+
+    def test_approval_rechecks_availability_before_committing_equipment(self):
+        self._auth(self.requester)
+        first = self.client.post(
+            "/api/reservations/",
+            self._payload(items=[{"equipment_id": self.chairs.id, "quantity": 60}]),
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201, first.content)
+
+        other_requester = User.objects.create_user(
+            username="other-equipment-requester",
+            password="pass12345",
+            role=User.Role.REQUESTER,
+        )
+        self._auth(other_requester)
+        second = self.client.post(
+            "/api/reservations/",
+            self._payload(items=[{"equipment_id": self.chairs.id, "quantity": 60}]),
+            format="json",
+        )
+        self.assertEqual(second.status_code, 201, second.content)
+        self.assertEqual(second.json()["status"], "PENDING")
+
+        self._auth(self.admin)
+        approve_first = self.client.post(
+            f"/api/reservations/{first.json()['id']}/approve/", {}, format="json"
+        )
+        self.assertEqual(approve_first.status_code, 200, approve_first.content)
+
+        approve_second = self.client.post(
+            f"/api/reservations/{second.json()['id']}/approve/", {}, format="json"
+        )
+        self.assertEqual(approve_second.status_code, 409, approve_second.content)
+        self.assertIn("availability", approve_second.json())
+        second_reservation = Reservation.objects.get(pk=second.json()["id"])
+        self.assertEqual(second_reservation.status, Reservation.Status.PENDING)
 
     def test_recommendation_endpoint_uses_event_details(self):
         """Recommendations react to event type + participants + schedule.

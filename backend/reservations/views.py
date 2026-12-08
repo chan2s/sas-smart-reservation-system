@@ -843,7 +843,7 @@ def public_facility_resources(request, facility_id):
     allowed = (
         "id", "facility", "equipment_id", "name", "equipment_description",
         "category", "unit", "condition", "condition_label", "equipment_status",
-        "status", "status_label", "quantity", "total_quantity", "description",
+        "allocation_type", "status", "status_label", "quantity", "total_quantity", "description",
         "additional_fee", "operator_available", "operator_required", "operator_fee",
         "display_order", "is_active", "availability", "image", "images",
     )
@@ -874,10 +874,14 @@ def public_availability_check(request):
         items = data.get("items", [])
         if not isinstance(items, list):
             raise ValueError("items must be a list.")
+        seen_equipment_ids = set()
         for item in items:
             if not isinstance(item, dict) or int(item.get("quantity", 0)) < 1:
                 raise ValueError("Each resource quantity must be a positive integer.")
             equipment_id = int(item.get("equipment_id", 0))
+            if equipment_id in seen_equipment_ids:
+                raise ValueError("Each equipment item can only be listed once.")
+            seen_equipment_ids.add(equipment_id)
             from equipment.models import Equipment
             if not Equipment.objects.filter(pk=equipment_id, is_active=True).exists():
                 raise ValueError("One of the requested resources is not available.")
@@ -1018,8 +1022,13 @@ def public_booker_lookup(request):
     """
     data = request.data if hasattr(request.data, "get") else {}
     phone = str(data.get("phone") or "").strip()
+    requester_type = str(
+        data.get("requester_type") or Reservation.RequesterType.EXTERNAL
+    ).strip().upper()
     try:
-        verification, otp, email, session_token = booker_service.start_lookup(phone)
+        verification, otp, email, session_token = booker_service.start_lookup(
+            phone, requester_type=requester_type
+        )
     except booker_service.BookerLookupError as exc:
         return Response({"detail": exc.message}, status=exc.status_code)
 
@@ -1091,10 +1100,11 @@ def public_booker_verify(request):
         return Response({"detail": exc.message}, status=exc.status_code)
 
     details = booker_service.details_for(verification)
-    details["organization_type"] = Reservation.ORGANIZATION_TYPE_FROM_ORGANIZATION.get(
-        details.get("organization_type", ""),
-        Reservation.OrganizationType.OTHER,
-    )
+    if details.get("organization_type") != "INTERNAL":
+        details["organization_type"] = Reservation.ORGANIZATION_TYPE_FROM_ORGANIZATION.get(
+            details.get("organization_type", ""),
+            Reservation.OrganizationType.OTHER,
+        )
     return Response(
         {
             "booker_session": booker_token,
@@ -1287,13 +1297,18 @@ class ReservationViewSet(viewsets.ModelViewSet):
             and reservation.requester_type == Reservation.RequesterType.EXTERNAL
         )
         if auto_approved:
-            workflow.auto_approve(
-                reservation,
-                request.user,
-                message="Automatically approved — external reservation created by an administrator.",
-            )
-            reservation.refresh_from_db()
-        else:
+            try:
+                workflow.auto_approve(
+                    reservation,
+                    request.user,
+                    message="Automatically approved — external reservation created by an administrator.",
+                )
+                reservation.refresh_from_db()
+            except workflow.AvailabilityConflictError:
+                # Keep the admin-created reservation in the normal pending
+                # queue when another approval committed during this request.
+                auto_approved = False
+        if not auto_approved:
             notify_staff(
                 Notification.Type.RESERVATION,
                 "New reservation request",
@@ -1431,6 +1446,14 @@ class ReservationViewSet(viewsets.ModelViewSet):
         try:
             workflow.approve_reservation(
                 reservation, request.user, request.data.get("comment", "")
+            )
+        except workflow.AvailabilityConflictError as exc:
+            return Response(
+                {
+                    "detail": str(exc),
+                    "availability": exc.report,
+                },
+                status=status.HTTP_409_CONFLICT,
             )
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

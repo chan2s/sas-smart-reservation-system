@@ -519,6 +519,7 @@ class FacilityResourceSerializer(serializers.ModelSerializer):
             "condition",
             "condition_label",
             "equipment_status",
+            "allocation_type",
             "status",
             "status_label",
             "quantity",
@@ -594,6 +595,7 @@ class FacilityResourceWriteSerializer(serializers.ModelSerializer):
             "id",
             "facility",
             "equipment",
+            "allocation_type",
             "quantity",
             "status",
             "additional_fee",
@@ -633,6 +635,27 @@ class FacilityResourceWriteSerializer(serializers.ModelSerializer):
                         )
                     }
                 )
+
+            allocation_type = attrs.get(
+                "allocation_type",
+                getattr(self.instance, "allocation_type", FacilityResource.AllocationType.RESERVABLE),
+            )
+            if allocation_type == FacilityResource.AllocationType.FIXED:
+                fixed_elsewhere = FacilityResource.objects.filter(
+                    equipment=equipment,
+                    allocation_type=FacilityResource.AllocationType.FIXED,
+                )
+                if self.instance is not None:
+                    fixed_elsewhere = fixed_elsewhere.exclude(pk=self.instance.pk)
+                if fixed_elsewhere.exclude(facility=facility).exists():
+                    raise serializers.ValidationError(
+                        {
+                            "allocation_type": (
+                                "Fixed equipment can be permanently installed at only "
+                                "one facility."
+                            )
+                        }
+                    )
 
         # A required operator service must also be selectable, otherwise the
         # fee would be charged for a line the reservation form never shows.

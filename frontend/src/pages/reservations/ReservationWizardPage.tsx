@@ -47,6 +47,8 @@ import {
   loadDraft,
   missingFieldLabels,
   newSubmissionKey,
+  clampItemsToAvailability,
+  publicRequesterValidationErrors,
   reservationFieldErrors,
   saveDraft,
   toCreateReservationPayload,
@@ -230,6 +232,14 @@ export function ReservationWizardPage() {
   }, [])
   const restored = initial.draft
 
+  // Public booker organization selection restored from the draft — only for
+  // the requester type this route actually reserves for, so an internal
+  // selection can never leak into an external request (or vice versa).
+  const restoredPublicRequester =
+    publicFlow && restored?.publicRequester?.requesterType === publicRequesterType
+      ? restored.publicRequester
+      : null
+
   // A rebook / "request new schedule" opens this same wizard from an expired
   // reservation. The schedule is intentionally blank (a new, still-available
   // slot must be chosen); everything else is prefilled by the draft.
@@ -271,6 +281,7 @@ export function ReservationWizardPage() {
   )
   const [approvalLetterFile, setApprovalLetterFile] = useState<File | null>(null)
   const [items, setItems] = useState<Record<number, number>>(restored?.items ?? {})
+  const [resourceAvailabilityAdjusted, setResourceAvailabilityAdjusted] = useState(false)
   // Operator/service opt-in per equipment id (e.g. the Gymnasium sound system
   // operator). Only resources the facility marks operator-available appear.
   const [operatorSelections, setOperatorSelections] = useState<Record<number, boolean>>(
@@ -327,11 +338,22 @@ export function ReservationWizardPage() {
   const [submissionKey] = useState(() => restored?.submissionKey ?? newSubmissionKey())
   const [organizationSearch, setOrganizationSearch] = useState('')
   const [external, setExternal] = useState(
-    () => restored?.rebooker?.external ?? EMPTY_EXTERNAL,
+    () =>
+      restored?.rebooker?.external ??
+      restoredPublicRequester?.external ??
+      EMPTY_EXTERNAL,
   )
   // Internal (account-free) requests pick from the registered, active campus
   // organizations; the id is submitted so the reservation links the real record.
-  const [internalOrganizationId, setInternalOrganizationId] = useState('')
+  const [internalOrganizationId, setInternalOrganizationId] = useState(
+    () => restoredPublicRequester?.internalOrganizationId ?? '',
+  )
+  const { data: internalOrganizations } = useInternalOrganizations(
+    publicFlow && requesterType === 'CAMPUS',
+  )
+  const selectedInternalOrganization = internalOrganizations?.find(
+    (organization) => String(organization.id) === internalOrganizationId,
+  )
   // Single-use token issued only after a returning booker verifies the email
   // code. Sent with the reservation so the backend can refresh the saved
   // organization/representative records after a successful submission.
@@ -371,12 +393,22 @@ export function ReservationWizardPage() {
   // Resources come from the SELECTED FACILITY, not a global equipment list.
   // The backend is the source of truth; changing the facility replaces the
   // list. Availability reflects the date/time window when set.
-  const { data: resourcesData, isFetching: resourcesLoading } = useFacilityResources(
+  const {
+    data: resourcesData,
+    isFetching: resourcesLoading,
+    isError: resourcesError,
+  } = useFacilityResources(
     facilityId,
     Object.keys(equipmentParams).length ? equipmentParams : undefined,
     publicFlow,
   )
-  const resources = resourcesData?.resources ?? []
+  const resourcesReady = Boolean(
+    facilityId != null &&
+      resourcesData?.facility_id === facilityId &&
+      !resourcesLoading &&
+      !resourcesError,
+  )
+  const resources = resourcesReady ? resourcesData?.resources ?? [] : []
   const equipment = useMemo<ReservableResource[]>(
     () =>
       resources.map((resource) => ({
@@ -388,6 +420,7 @@ export function ReservationWizardPage() {
         unit: resource.unit,
         status: resource.equipment_status,
         status_label: resource.status_label,
+        allocation_type: resource.allocation_type,
         image: resource.image,
         images: resource.images,
         availability: resource.availability,
@@ -450,7 +483,9 @@ export function ReservationWizardPage() {
     ? // The stored organization snapshot — identity is not editable on resubmit.
       restored?.editOrganization ?? ''
     : publicFlow
-      ? external.organization.trim()
+      ? requesterType === 'CAMPUS'
+        ? selectedInternalOrganization?.organization_name ?? ''
+        : external.organization.trim()
       : isAdmin
       ? adminOrganization?.organization_name.trim() || ''
       : accountOrganization
@@ -550,6 +585,30 @@ export function ReservationWizardPage() {
     setOperatorSelections({})
     setUserEditedItems(new Set())
   }, [facilityId])
+
+  // A schedule change may have a cached resource response while the backend
+  // refresh is in flight. Ignore that snapshot, then clamp existing picks to
+  // the availability returned for the current facility/date/time.
+  useEffect(() => {
+    setResourceAvailabilityAdjusted(false)
+  }, [facilityId, dateISO, startTime, endTime])
+
+  useEffect(() => {
+    if (!resourcesReady || !scheduleComplete) return
+    const availableByEquipment: Record<number, number> = {}
+    for (const resource of resources) {
+      availableByEquipment[resource.equipment_id] = resource.availability.available
+    }
+    const nextItems = clampItemsToAvailability(items, availableByEquipment)
+    if (JSON.stringify(nextItems) === JSON.stringify(items)) return
+    setItems(nextItems)
+    setOperatorSelections((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([id]) => nextItems[Number(id)] != null),
+      ),
+    )
+    setResourceAvailabilityAdjusted(true)
+  }, [resourcesReady, resources, items, scheduleComplete])
 
   // ------------------------------------------------------------------
   // Availability state machine
@@ -662,6 +721,11 @@ export function ReservationWizardPage() {
       changeRequest: restored?.changeRequest ?? null,
       editRequesterType: restored?.editRequesterType ?? null,
       editOrganization: restored?.editOrganization ?? '',
+      // Public bookers keep the organization they chose (or that the verified
+      // returning-booker lookup filled in) across a refresh mid-wizard.
+      publicRequester: publicFlow
+        ? { requesterType, internalOrganizationId, external }
+        : restored?.publicRequester ?? null,
     }, publicFlow)
   }, [
     facilityId,
@@ -678,6 +742,9 @@ export function ReservationWizardPage() {
     publicFlow,
     isEditing,
     editOTP,
+    requesterType,
+    internalOrganizationId,
+    external,
   ])
 
   // Restore the step once the account is known (the step list differs for
@@ -750,7 +817,7 @@ export function ReservationWizardPage() {
   // conflict), but the button stays disabled until a check for the CURRENT
   // configuration has actually succeeded.
   const canSubmit =
-    scheduleComplete && !dateInvalid && canProceed && availabilityOk
+    scheduleComplete && !dateInvalid && canProceed && availabilityOk && resourcesReady
 
   // A new reservation reached the review step while online, then the backend
   // became unreachable. It can be saved locally and submitted later; the
@@ -769,16 +836,21 @@ export function ReservationWizardPage() {
   // where availability matters, the check must have succeeded for the current
   // configuration. Users not allowed to reserve (e.g. a pending external
   // organization) can never continue regardless of availability.
+  const requesterBlockedReasons = publicFlow && !isAdmin
+    ? publicRequesterValidationErrors({
+        requesterType,
+        organizationId: internalOrganizationId,
+        organizationName: external.organization,
+        organizationType: external.organization_type,
+        contactEmail: external.contact_email,
+      })
+    : []
   const requesterStepValid = !isAdmin
     ? publicFlow
-      ? Boolean(
-          (requesterType === 'EXTERNAL' || internalOrganizationId) &&
-          external.organization.trim() &&
-          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(external.contact_email.trim()) &&
-          (requesterType !== 'EXTERNAL' || external.organization_type),
-        )
+      ? requesterBlockedReasons.length === 0
       : true
     : Boolean(adminOrganizationId || adminOrganizationIsNew)
+  const requesterBlockedReason = requesterBlockedReasons.join(' ')
   const stepFieldsValid =
     stepKey === 'requester'
       ? requesterStepValid
@@ -791,12 +863,20 @@ export function ReservationWizardPage() {
             : true
   const availabilityRequired = stepKey === 'schedule' || stepKey === 'details'
   const canContinue =
-    canProceed && stepFieldsValid && (!availabilityRequired || availabilityOk)
+    canProceed &&
+    stepFieldsValid &&
+    (!availabilityRequired || (availabilityOk && resourcesReady))
 
   // Always keep a human-readable reason for a disabled Continue available.
   const continueBlockedReason = !canProceed
     ? user?.reservation_block_reason ||
       'Your organization must be approved before you can reserve a facility.'
+    : stepKey === 'requester' && publicFlow && !isAdmin && !requesterStepValid
+      ? requesterBlockedReason
+    : availabilityRequired && resourcesError
+      ? 'Equipment availability could not be refreshed. Change the schedule or reload before continuing.'
+    : availabilityRequired && !resourcesReady
+      ? 'Refreshing equipment availability for the selected schedule.'
     : availabilityRequired && !availabilityOk
       ? availabilityMessage
       : stepKey === 'details' && missingDetails.length > 0
@@ -830,11 +910,7 @@ export function ReservationWizardPage() {
       return
     }
     if (stepKey === 'requester' && publicFlow && !requesterStepValid) {
-      setStepError(
-        requesterType === 'CAMPUS'
-          ? 'Select your college, office, or unit and enter a valid contact email before continuing.'
-          : 'Enter the organization name and a valid contact email before continuing.',
-      )
+      setStepError(requesterBlockedReason ?? 'Complete the required organization details.')
       return
     }
     if (stepKey === 'facility' && facilityId == null) {
@@ -968,7 +1044,7 @@ export function ReservationWizardPage() {
 
     const isExternalRequester = (isAdmin || publicFlow) && requesterType === 'EXTERNAL'
     const payload = {
-      ...(bookerSession && requesterType === 'EXTERNAL'
+      ...(bookerSession && publicFlow
         ? { booker_session: bookerSession }
         : {}),
       ...toCreateReservationPayload(draft, {
@@ -1427,11 +1503,18 @@ export function ReservationWizardPage() {
             bookerPhone={contact.phone}
             onReturningDetails={(details, token) => {
               setBookerSession(token)
+              if (requesterType === 'CAMPUS' && details.organization_id != null) {
+                setInternalOrganizationId(String(details.organization_id))
+              }
               setExternal((current) => ({
                 ...current,
                 organization: details.organization_name || current.organization,
-                organization_type: details.organization_type || current.organization_type,
-                contact_person: details.contact_person || current.contact_person,
+                ...(requesterType === 'EXTERNAL'
+                  ? {
+                      organization_type: details.organization_type || current.organization_type,
+                      contact_person: details.contact_person || current.contact_person,
+                    }
+                  : {}),
                 contact_email: details.contact_email || current.contact_email,
               }))
               setContact((current) => ({
@@ -1527,6 +1610,7 @@ export function ReservationWizardPage() {
             contact={contact}
             onContactChange={setContact}
             reservingAs={reservingAs}
+            publicReservation={publicFlow}
             capacity={facility?.capacity ?? 0}
             facilityName={facility?.name ?? ''}
             suggestions={suggestions}
@@ -1543,6 +1627,9 @@ export function ReservationWizardPage() {
             operatorSelections={operatorSelections}
             onOperatorChange={toggleOperator}
             resourcesLoading={resourcesLoading}
+            resourcesError={resourcesError}
+            resourceAvailabilityAdjusted={resourceAvailabilityAdjusted}
+            scheduleComplete={scheduleComplete}
             focusAttempt={focusAttempt}
             showAllErrors={stepError != null}
             approvalLetterFile={approvalLetterFile}
@@ -1768,12 +1855,11 @@ function PublicOrganizationStep({
           ? 'Search for your organization or enter its name, then add a contact email. No account or separate registration is needed.'
           : 'Select your college, office, or unit and add a contact email for this reservation request.'}
       </p>
-      {requesterType === 'EXTERNAL' && (
-        <ReturningBookerLookup
-          defaultPhone={bookerPhone}
-          onApply={onReturningDetails}
-        />
-      )}
+      <ReturningBookerLookup
+        requesterType={requesterType}
+        defaultPhone={bookerPhone}
+        onApply={onReturningDetails}
+      />
       <Card className="mt-5 !rounded-xl !border-slate-200 !shadow-none grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
         {requesterType === 'EXTERNAL' ? (
           <ExternalOrganizationInput
@@ -1947,9 +2033,11 @@ function ExternalOrganizationInput({
  * panel or keep editing the autofilled fields.
  */
 function ReturningBookerLookup({
+  requesterType,
   defaultPhone,
   onApply,
 }: {
+  requesterType: 'CAMPUS' | 'EXTERNAL'
   defaultPhone: string
   onApply: (details: BookerLookupDetails, bookerSession: string) => void
 }) {
@@ -1976,9 +2064,10 @@ function ReturningBookerLookup({
     setError('')
     setNotice('')
     setApplied(false)
+    setVerifiedDetails(null)
     setBusy('lookup')
     try {
-      const response = await api.bookerLookup(phone.trim())
+      const response = await api.bookerLookup(phone.trim(), requesterType)
       setSession({
         session: response.verification_session,
         emailHint: response.email_hint,

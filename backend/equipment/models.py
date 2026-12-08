@@ -211,6 +211,10 @@ class FacilityResource(models.Model):
         MAINTENANCE = "MAINTENANCE", "Under Maintenance"
         DAMAGED = "DAMAGED", "Damaged"
 
+    class AllocationType(models.TextChoices):
+        RESERVABLE = "RESERVABLE", "Reservable equipment"
+        FIXED = "FIXED", "Fixed facility equipment"
+
     #: Statuses that keep the resource selectable in the reservation form.
     SELECTABLE_STATUSES = ("AVAILABLE",)
 
@@ -223,6 +227,16 @@ class FacilityResource(models.Model):
         Equipment,
         on_delete=models.CASCADE,
         related_name="facility_assignments",
+    )
+    allocation_type = models.CharField(
+        max_length=16,
+        choices=AllocationType.choices,
+        default=AllocationType.RESERVABLE,
+        help_text=(
+            "Fixed equipment stays installed at this facility and does not use "
+            "reservation quantity allocations. Maintenance and facility status "
+            "still affect its availability."
+        ),
     )
     quantity = models.PositiveIntegerField(
         default=0,

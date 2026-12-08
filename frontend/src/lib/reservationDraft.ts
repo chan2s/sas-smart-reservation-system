@@ -88,6 +88,20 @@ export interface WizardDraft {
   editRequesterType?: RequesterType | null
   /** Organization snapshot of the reservation being edited (display only). */
   editOrganization?: string
+  /**
+   * Public booker organization state, preserved across a mid-wizard refresh
+   * (and restored only for the same requester type, so an internal selection
+   * can never leak into an external request or vice versa).
+   */
+  publicRequester?: PublicRequesterDraft | null
+}
+
+/** Public-flow organization selection kept alongside the rest of the draft. */
+export interface PublicRequesterDraft {
+  requesterType: 'CAMPUS' | 'EXTERNAL'
+  /** Registered internal organization id ('' until one is selected). */
+  internalOrganizationId: string
+  external: ExternalRequesterDraft
 }
 
 export const EVENT_NAME_MAX = 80
@@ -124,6 +138,7 @@ export function emptyDraft(): WizardDraft {
     stepKey: 'facility',
     rebookedFromId: null,
     rebooker: null,
+    publicRequester: null,
   }
 }
 
@@ -343,6 +358,21 @@ export function loadDraft(publicFlow = false): WizardDraft | null {
       items: parsed.items ?? {},
       operatorSelections: parsed.operatorSelections ?? {},
       userEditedItems: parsed.userEditedItems ?? [],
+      // Normalize the public organization block field by field so a draft
+      // written by an older build can never leave a value undefined.
+      publicRequester: parsed.publicRequester
+        ? {
+            requesterType:
+              parsed.publicRequester.requesterType === 'EXTERNAL' ? 'EXTERNAL' : 'CAMPUS',
+            internalOrganizationId: parsed.publicRequester.internalOrganizationId ?? '',
+            external: {
+              organization: parsed.publicRequester.external?.organization ?? '',
+              organization_type: parsed.publicRequester.external?.organization_type ?? 'SCHOOL',
+              contact_person: parsed.publicRequester.external?.contact_person ?? '',
+              contact_email: parsed.publicRequester.external?.contact_email ?? '',
+            },
+          }
+        : null,
     }
   } catch {
     return null
@@ -411,6 +441,48 @@ export function normalizePhone(value: string): string {
 /** True for `09XXXXXXXXX` or `+639XXXXXXXXX` (after normalisation). */
 export function isValidPhMobile(value: string): boolean {
   return /^09\d{9}$/.test(normalizePhone(value)) || /^\+639\d{9}$/.test(normalizePhone(value))
+}
+
+export function publicRequesterValidationErrors({
+  requesterType,
+  organizationId,
+  organizationName,
+  organizationType,
+  contactEmail,
+}: {
+  requesterType: 'CAMPUS' | 'EXTERNAL'
+  organizationId: string
+  organizationName: string
+  organizationType: string
+  contactEmail: string
+}): string[] {
+  const errors: string[] = []
+  if (requesterType === 'CAMPUS') {
+    if (!organizationId) errors.push('Select your college, office, or unit.')
+  } else {
+    if (!organizationName.trim()) errors.push('Enter an external organization name.')
+    if (!organizationType) errors.push('Select an external organization type.')
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+    errors.push('Enter a valid contact email.')
+  }
+  return errors
+}
+
+/** Keep selected equipment within the inventory returned for the current schedule. */
+export function clampItemsToAvailability(
+  items: Record<number, number>,
+  availableByEquipment: Record<number, number>,
+): Record<number, number> {
+  const clamped: Record<number, number> = {}
+  for (const [rawId, quantity] of Object.entries(items)) {
+    const id = Number(rawId)
+    const available = availableByEquipment[id]
+    if (!Number.isFinite(id) || available == null || available < 1) continue
+    const nextQuantity = Math.min(quantity, available)
+    if (nextQuantity > 0) clamped[id] = nextQuantity
+  }
+  return clamped
 }
 
 export function isPositiveInteger(value: string): boolean {

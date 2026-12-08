@@ -48,6 +48,7 @@ export function DetailsStep({
   contact,
   onContactChange,
   reservingAs,
+  publicReservation = false,
   capacity,
   facilityName,
   suggestions,
@@ -64,6 +65,9 @@ export function DetailsStep({
   operatorSelections,
   onOperatorChange,
   resourcesLoading,
+  resourcesError = false,
+  resourceAvailabilityAdjusted = false,
+  scheduleComplete = true,
   focusAttempt,
   showAllErrors,
   approvalLetterFile,
@@ -76,6 +80,8 @@ export function DetailsStep({
   onContactChange: (next: ContactDraft) => void
   /** Organization the reservation is for — derived from the account, never typed. */
   reservingAs: string
+  /** Public bookers choose their organization in the public requester step. */
+  publicReservation?: boolean
   capacity: number
   facilityName: string
   suggestions: SuggestedResource[]
@@ -99,6 +105,13 @@ export function DetailsStep({
   operatorSelections?: Record<number, boolean>
   onOperatorChange?: (equipmentId: number, selected: boolean) => void
   resourcesLoading?: boolean
+  resourcesError?: boolean
+  resourceAvailabilityAdjusted?: boolean
+  /**
+   * False while the date and both times are still incomplete: availability is
+   * then reported as unknown instead of showing a count from another schedule.
+   */
+  scheduleComplete?: boolean
   /** Incremented by the wizard each time Continue was pressed while invalid. */
   focusAttempt: number
   /** True immediately after a failed Continue — reveals every error, not just touched ones. */
@@ -192,6 +205,15 @@ export function DetailsStep({
   const selectedExtras = equipment.filter(
     (item) => (items[item.id] ?? 0) > 0 && !recommendedIds.has(item.id),
   )
+  const fixedEquipmentIds = useMemo(
+    () =>
+      new Set(
+        equipment
+          .filter((item) => item.allocation_type === 'FIXED')
+          .map((item) => item.id),
+      ),
+    [equipment],
+  )
   // Only resources that are neither recommended nor already selected are
   // offered in the picker, so nothing can be added twice.
   const pickerEquipment = equipment.filter(
@@ -211,16 +233,19 @@ export function DetailsStep({
       <p className="mt-1 text-sm text-body">
         Tell GSU about your event, then confirm the resources you need.
       </p>
-      {/* Organization/Office is never typed: the reservation is made on behalf
-          of the organization linked to the account (or, for staff, to the
-          selected campus requester). */}
+      {/* Account-based reservations use the account's organization. Public
+          bookers choose or enter theirs in the preceding organization step. */}
       <p className="mt-2 text-[13px] text-body">
         Reserving as:{' '}
-        <span className="font-medium text-ink">{reservingAs || 'No organization linked yet'}</span>
+        <span className="font-medium text-ink">
+          {reservingAs || (publicReservation ? 'No organization selected' : 'No organization linked yet')}
+        </span>
         {!reservingAs && (
           <>
             {' '}
-            — add one in your profile so GSU knows which college this is for.
+            {publicReservation
+              ? 'Select or enter an organization in the Organization step.'
+              : '— add one in your profile so GSU knows which college this is for.'}
           </>
         )}
       </p>
@@ -516,6 +541,9 @@ export function DetailsStep({
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-medium text-ink">{suggestion.name}</p>
                           {selected && <Badge tone="emerald">Added · {selectedQuantity}</Badge>}
+                          {fixedEquipmentIds.has(suggestion.equipmentId) && (
+                            <Badge tone="gray">Fixed facility equipment</Badge>
+                          )}
                           {suggestion.status === 'PARTIAL' && <Badge tone="amber">Limited stock</Badge>}
                         </div>
                         <p className="mt-1 text-sm text-body">{suggestion.reason}</p>
@@ -635,6 +663,18 @@ export function DetailsStep({
           </Button>
         </div>
 
+        {resourcesError && (
+          <p role="alert" className="mt-4 flex items-start gap-2 rounded-md border border-status-rejected/30 bg-status-rejected/5 p-3 text-sm text-status-rejected">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            Equipment availability could not be refreshed. Change the schedule or reload before continuing.
+          </p>
+        )}
+        {resourceAvailabilityAdjusted && !resourcesError && (
+          <p role="status" className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            A selected resource was no longer available in that quantity for this schedule. Review your resource selection below.
+          </p>
+        )}
+
         {selectedExtras.length > 0 && (
           <div className="mt-5">
             <h4 className="text-sm font-medium text-ink">Selected equipment</h4>
@@ -643,8 +683,15 @@ export function DetailsStep({
                 <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                    {item.allocation_type === 'FIXED' && (
+                      <span className="mt-1 inline-flex rounded-full border border-brand/20 bg-brand-soft px-2 py-0.5 text-[10px] font-medium text-brand">
+                        Fixed facility equipment
+                      </span>
+                    )}
                     <p className="text-xs text-muted">
-                      {item.availability.available} of {item.total_quantity} {item.unit}{item.total_quantity === 1 ? '' : 's'} available
+                      {scheduleComplete
+                        ? `${item.availability.available} of ${item.total_quantity} ${item.unit}${item.total_quantity === 1 ? '' : 's'} available`
+                        : 'Choose your date and time to see availability.'}
                     </p>
                     {operatorConfig?.[item.id]?.fee && Number(operatorConfig[item.id].fee) > 0 &&
                       (operatorSelections?.[item.id] || operatorConfig[item.id].required) && (
@@ -657,6 +704,7 @@ export function DetailsStep({
                   <QuantityStepper
                     value={items[item.id] ?? 0}
                     max={item.availability.available}
+                    disabled={!scheduleComplete}
                     label={item.name}
                     onChange={(next) => onQuantity(item.id, next, item.availability.available)}
                   />
@@ -675,6 +723,7 @@ export function DetailsStep({
               operatorConfig={operatorConfig}
               operatorSelections={operatorSelections}
               onOperatorChange={onOperatorChange}
+              availabilityKnown={scheduleComplete}
               loading={resourcesLoading}
             />
           </div>

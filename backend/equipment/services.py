@@ -30,24 +30,27 @@ def _reserved_quantities(date_str=None, start=None, end=None, exclude_reservatio
       reduction below committed quantities).
 
     For a specific date/time window, only reservations whose time range
-    overlaps the window are counted.
+    overlaps the window are counted. A date WITHOUT both times means the
+    requester has selected the day but not the hours yet: the whole selected
+    day is counted, so the answer always describes the date being reserved and
+    never silently falls back to today's unrelated schedule.
     """
     items = Reservation.objects.exclude(status=Reservation.Status.REJECTED).exclude(
         status=Reservation.Status.CANCELLED
     )
     if exclude_reservation_id:
         items = items.exclude(pk=exclude_reservation_id)
-    if date_str and start and end:
+    if date_str:
         try:
             target = date_cls.fromisoformat(date_str)
         except (TypeError, ValueError):
             return {}
         items = items.filter(
             date=target,
-            start_time__lt=end,
-            end_time__gt=start,
             status__in=Reservation.AVAILABILITY_BLOCKING_STATUSES,
         )
+        if start and end:
+            items = items.filter(start_time__lt=end, end_time__gt=start)
     else:
         if include_all_dates:
             items = items.filter(status__in=Reservation.AVAILABILITY_BLOCKING_STATUSES)
@@ -214,7 +217,15 @@ def committed_quantity(equipment) -> int:
     Only counts non-returned reservation items (returned=False) to avoid
     double-counting completed/returned reservations.
     """
-    reserved = _reserved_quantities(include_all_dates=True).get(equipment.id, 0)
+    is_fixed = FacilityResource.objects.filter(
+        equipment_id=equipment.id,
+        allocation_type=FacilityResource.AllocationType.FIXED,
+    ).exists()
+    reserved = (
+        0
+        if is_fixed
+        else _reserved_quantities(include_all_dates=True).get(equipment.id, 0)
+    )
     maintenance = _open_maintenance_quantities().get(equipment.id, 0)
     return reserved + maintenance
 
@@ -236,14 +247,15 @@ def equipment_availability(equipment, request=None):
     start = request.query_params.get("start") if request else None
     end = request.query_params.get("end") if request else None
 
-    maintenance = _open_maintenance_quantities().get(equipment.id, 0)
-    # At-a-glance: count today's schedule; window-specific: count overlapping reservations.
-    reserved = _reserved_quantities(date_str, start, end).get(equipment.id, 0)
-
-    if not equipment.is_active or equipment.status != Equipment.Status.AVAILABLE:
-        available = 0
-    else:
-        available = max(equipment.total_quantity - maintenance - reserved, 0)
+    availability = _shared_equipment_availability(
+        equipment,
+        date_str=date_str,
+        start=start,
+        end=end,
+    )
+    maintenance = availability["under_maintenance"]
+    reserved = availability["reserved"]
+    available = availability["available"]
 
     # Derive a more meaningful status than just AVAILABLE/PARTIAL/UNAVAILABLE
     if not equipment.is_active:
@@ -282,20 +294,22 @@ def facility_resource_availability(resource, date_str=None, start=None, end=None
     window this is an at-a-glance view (today's active reservations).
     """
     equipment = resource.equipment
-    maintenance = _open_maintenance_quantities().get(equipment.id, 0)
-    reserved = _reserved_quantities(date_str, start, end).get(equipment.id, 0)
+    availability = _shared_equipment_availability(
+        equipment,
+        date_str=date_str,
+        start=start,
+        end=end,
+        facility_id=resource.facility_id,
+    )
+    maintenance = availability["under_maintenance"]
+    reserved = availability["reserved"]
     limit = (
         resource.effective_quantity
         if resource.status == FacilityResource.Status.AVAILABLE
         else 0
     )
 
-    if not equipment.is_active or equipment.status != Equipment.Status.AVAILABLE:
-        available = 0
-    else:
-        available = max(
-            min(equipment.total_quantity - maintenance - reserved, limit), 0
-        )
+    available = min(availability["available"], limit)
 
     total = min(equipment.total_quantity, limit) if limit else 0
     if available == 0:
@@ -314,6 +328,47 @@ def facility_resource_availability(resource, date_str=None, start=None, end=None
     }
 
 
+def _shared_equipment_availability(
+    equipment, *, date_str=None, start=None, end=None, facility_id=None
+) -> dict:
+    """Return the reservation engine's canonical availability snapshot.
+
+    Equipment management and facility resource responses used to calculate
+    reservation totals independently from the public reservation validator.
+    Route all three through the reservation availability map so status policy,
+    date/time overlap, and maintenance are applied identically.
+    """
+    try:
+        target_date = date_cls.fromisoformat(date_str) if date_str else timezone.localdate()
+    except (TypeError, ValueError):
+        target_date = timezone.localdate()
+
+    # Import lazily because the reservation engine itself uses facility limits
+    # from this module while constructing its map.
+    from reservations.services.availability import equipment_availability_map
+
+    snapshot = equipment_availability_map(
+        target_date,
+        start,
+        end,
+        facility_id=facility_id,
+    ).get(equipment.id)
+    if snapshot is not None:
+        return snapshot
+
+    # Archived equipment is absent from the reservable map, but staff detail
+    # pages can still inspect its history. Keep its status unavailable while
+    # reporting the same window's reservation/maintenance totals.
+    maintenance = _open_maintenance_quantities().get(equipment.id, 0)
+    reserved = _reserved_quantities(date_str, start, end).get(equipment.id, 0)
+    return {
+        "total": equipment.total_quantity,
+        "reserved": reserved,
+        "under_maintenance": maintenance,
+        "available": 0,
+    }
+
+
 def equipment_stats(request=None) -> dict:
     """Rollup counts for the equipment inventory header.
 
@@ -328,10 +383,12 @@ def equipment_stats(request=None) -> dict:
     endpoint with date/start/end params.
     """
     equipments = list(Equipment.objects.filter(is_active=True))
-    maintenance_map = _open_maintenance_quantities()
-    # The equipment page is an at-a-glance view; only today's schedule can
-    # reduce today's available units. Future windows are evaluated separately.
-    reserved_map = _reserved_quantities()
+    # The equipment page is an at-a-glance view; share the same inventory,
+    # fixed-installation, maintenance, and today's reservation rules as the
+    # reservation availability engine.
+    from reservations.services.availability import equipment_availability_map
+
+    availability_map = equipment_availability_map(timezone.localdate(), None, None)
 
     equipment_types = len(equipments)
     total_units = sum(e.total_quantity for e in equipments)
@@ -342,8 +399,9 @@ def equipment_stats(request=None) -> dict:
     damaged_records = 0
 
     for e in equipments:
-        maintenance = maintenance_map.get(e.id, 0)
-        reserved = reserved_map.get(e.id, 0)
+        snapshot = availability_map.get(e.id, {})
+        maintenance = snapshot.get("under_maintenance", 0)
+        reserved = snapshot.get("reserved", 0)
 
         # Capped reserved: cannot exceed total_quantity.
         reserved = min(reserved, e.total_quantity)
@@ -359,7 +417,7 @@ def equipment_stats(request=None) -> dict:
             continue
 
         under_maintenance_units += maintenance
-        available = max(e.total_quantity - maintenance - reserved, 0)
+        available = snapshot.get("available", 0)
         available_units += available
 
         if e.condition in (Equipment.Condition.POOR, Equipment.Condition.DAMAGED):

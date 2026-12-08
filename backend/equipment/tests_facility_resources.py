@@ -83,6 +83,43 @@ class FacilityResourceAdminApiTests(TestCase):
             {row["name"] for row in listing["resources"]}, {"Sound System"}
         )
 
+    def test_staff_can_configure_and_read_fixed_allocation_type(self):
+        self._auth()
+        created = self.client.post(
+            "/api/facility-resources/",
+            {
+                "facility": self.gym.id,
+                "equipment": self.sound.id,
+                "allocation_type": "FIXED",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertEqual(created.json()["allocation_type"], "FIXED")
+
+        public = self.client.get(f"/api/facilities/{self.gym.id}/resources/")
+        row = public.json()["resources"][0]
+        self.assertEqual(row["allocation_type"], "FIXED")
+
+    def test_fixed_equipment_cannot_be_installed_at_a_second_facility(self):
+        FacilityResource.objects.create(
+            facility=self.gym,
+            equipment=self.sound,
+            allocation_type=FacilityResource.AllocationType.FIXED,
+        )
+        self._auth()
+        response = self.client.post(
+            "/api/facility-resources/",
+            {
+                "facility": self.avr.id,
+                "equipment": self.sound.id,
+                "allocation_type": "FIXED",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("allocation_type", response.json())
+
     def test_same_equipment_can_be_assigned_to_multiple_facilities(self):
         self._auth()
         for facility in (self.gym, self.avr):
