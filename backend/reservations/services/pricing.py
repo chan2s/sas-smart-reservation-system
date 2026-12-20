@@ -70,6 +70,25 @@ def is_external(requester_type) -> bool:
     return requester_type == Reservation.RequesterType.EXTERNAL
 
 
+def _operator_time_applies(target_date, start_time=None, end_time=None) -> bool:
+    """Whether the reservation schedule requires an operator service fee.
+
+    Saturday and Sunday always require an operator. On Monday-Friday the fee
+    applies only when the reservation extends past 5:00 PM, including a start
+    at or after 5:00 PM and a schedule that crosses midnight. A weekday booking
+    that ends at or before 5:00 PM never requires an operator.
+    """
+    if target_date is None:
+        return False
+    if target_date.weekday() >= 5:
+        return True
+    if end_time is None:
+        return False
+    if start_time is not None and end_time <= start_time:
+        return True
+    return end_time > NORMAL_CLOSING_TIME
+
+
 # ---------------------------------------------------------------------------
 # Rule resolution
 # ---------------------------------------------------------------------------
@@ -390,10 +409,7 @@ def quote_fees(
     # Operator service is a weekend / after-hours charge. When the caller has
     # not supplied a date (legacy callers and some internal estimates), keep
     # the historical behavior rather than silently dropping a configured fee.
-    operator_time_applies = bool(
-        target_date
-        and (target_date.weekday() >= 5 or (end_time and end_time > time_cls(17, 0)))
-    )
+    operator_time_applies = _operator_time_applies(target_date, start_time, end_time)
     operator_chargeable = operator_time_applies or target_date is None
 
     operator_triggers: dict[int, PricingRule] = {}
@@ -416,22 +432,34 @@ def quote_fees(
         if unit_price > 0:
             fees.append(equipment_fee_line(equipment, quantity, unit_price, unit))
 
-        # Operator service: a facility-specific fee wins, otherwise the item's
-        # own saved configuration applies. It is charged once per reservation.
-        # A resource fee is opt-in/required; the item-level fee follows the
-        # historical automatic behavior unless the requester explicitly opts
-        # out. Never multiply by the number of packaged components.
+        # Operator service: a facility-specific fee wins, then the item's own
+        # saved configuration, then the legacy category operator rule. It is
+        # charged once per reservation line, only for external requesters and
+        # only when the schedule requires an operator. Never multiply by the
+        # number of packaged components.
         operator_fee = Decimal("0.00")
+        operator_label = f"{equipment.name} Operator Fee"
         operator_applies = False
-        used_item_operator = False
-        if resource is not None:
+        resource_exposes_operator = bool(
+            resource is not None
+            and (
+                resource.operator_available
+                or resource.operator_required
+                or money(resource.operator_fee) > 0
+            )
+        )
+        if resource is not None and money(resource.operator_fee) > 0:
             operator_fee = money(resource.operator_fee)
             operator_applies = resource.operator_required or operator_requested is True
-        if operator_fee <= 0 and money(equipment.operator_fee) > 0:
+        elif money(equipment.operator_fee) > 0:
             operator_fee = money(equipment.operator_fee)
-            operator_applies = operator_requested is not False
-            used_item_operator = True
+            if resource_exposes_operator:
+                operator_applies = resource.operator_required or operator_requested is True
+            else:
+                # Equipment-level operator fees follow the schedule rule.
+                operator_applies = True
 
+        used_item_operator = operator_fee > 0
         if (
             operator_applies
             and operator_fee > 0
@@ -441,7 +469,7 @@ def quote_fees(
             fees.append(
                 {
                     "fee_type": PricingRule.FeeType.OPERATOR,
-                    "description": f"{equipment.name} Operator",
+                    "description": operator_label,
                     "quantity": Decimal("1.00"),
                     "unit": PricingRule.Unit.FLAT,
                     "unit_price": operator_fee,
@@ -451,18 +479,14 @@ def quote_fees(
                 }
             )
 
-        if resource is not None:
-            continue
-
-        # Legacy category operator: applies unless the requester explicitly
-        # opted out (``operator_requested is False``), and only when the item
-        # itself has no operator fee (otherwise the same service would be
-        # charged twice). Pre-existing callers that send no flag keep the
-        # historical automatic behavior.
+        # Legacy category operator: applies only when neither the facility
+        # resource nor the item carries its own operator configuration, so
+        # the same service is never charged twice. It still follows the
+        # reservation schedule (weekends or weekdays past 5:00 PM).
         if (
             not used_item_operator
+            and not resource_exposes_operator
             and category_id in operator_rules
-            and operator_requested is not False
         ):
             operator_triggers.setdefault(category_id, operator_rules[category_id])
 

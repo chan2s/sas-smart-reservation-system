@@ -38,4 +38,47 @@ describe('PricingBreakdown extended operating hours', () => {
     expect(screen.getAllByText('₱1,300.00')).toHaveLength(2)
     expect(screen.getByText('Total amount payable')).toBeInTheDocument()
   })
+
+  it('shows Sound System and LED Wall operator fees as separate line items', () => {
+    const fee = (description: string, feeType: string, subtotal: string) => ({
+      fee_type: feeType,
+      fee_type_label: feeType,
+      description,
+      quantity: '1',
+      unit: 'flat',
+      unit_price: subtotal,
+      subtotal,
+    })
+    const pricing: PricingQuote = {
+      requester_type: 'EXTERNAL',
+      requester_type_label: 'External Organization',
+      external: true,
+      currency: 'PHP',
+      facility_id: 1,
+      duration_hours: '11',
+      included_hours: '0',
+      overtime_hours: '0',
+      equipment_subtotal: '16000.00',
+      fees: [
+        fee('Gymnasium', 'FACILITY', '5000.00'),
+        fee('Sound System', 'EQUIPMENT', '1000.00'),
+        fee('Sound System Operator Fee', 'OPERATOR', '1000.00'),
+        fee('Plastic Chairs', 'EQUIPMENT', '1000.00'),
+        fee('LED Wall', 'EQUIPMENT', '15000.00'),
+        fee('LED Wall Operator Fee', 'OPERATOR', '500.00'),
+        fee('Environmental Fee', 'ENVIRONMENTAL', '500.00'),
+        fee('Extended Operating Hours Fee', 'EXTENDED_HOURS', '1950.00'),
+      ],
+      total: '25950.00',
+      reference_total: '25950.00',
+      note: 'Estimate',
+    }
+
+    render(<PricingBreakdown pricing={pricing} />)
+
+    expect(screen.getByText('Sound System Operator Fee')).toBeInTheDocument()
+    expect(screen.getByText('LED Wall Operator Fee')).toBeInTheDocument()
+    expect(screen.getAllByText('Total amount payable').length).toBeGreaterThan(0)
+    expect(screen.getByText('₱25,950.00')).toBeInTheDocument()
+  })
 })

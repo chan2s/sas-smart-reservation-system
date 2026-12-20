@@ -560,12 +560,16 @@ export function ReservationWizardPage() {
     () =>
       Object.entries(items).map(([equipmentId, quantity]) => {
         const id = Number(equipmentId)
+        const config = operatorConfig[id]
         return {
           equipment_id: id,
           quantity,
-          // Explicit opt-in/out so the backend never adds the operator fee
-          // unless it was actually requested (or the resource requires it).
-          operator: operatorSelections[id] ?? Boolean(operatorConfig[id]?.required),
+          // Only send the opt-in/out flag when the facility resource exposes
+          // an operator option. Otherwise omit it so the backend applies the
+          // configured schedule-based Sound System / LED Wall operator fee.
+          ...(config
+            ? { operator: operatorSelections[id] ?? Boolean(config.required) }
+            : {}),
         }
       }),
     [items, operatorSelections, operatorConfig],

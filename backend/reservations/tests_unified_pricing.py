@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from equipment.models import Equipment, EquipmentCategory
+from equipment.models import Equipment, EquipmentCategory, FacilityResource
 from facilities.models import Facility
 from reservations.models import PricingRule, Reservation, ReservationFee, ReservationItem
 from reservations.services.pricing import quote_fees, snapshot_reservation_fees
@@ -432,3 +432,200 @@ class UnifiedRentalPricingTests(TestCase):
         )
         self.assertEqual(quote["total"], Decimal("6150.00"))
         self.assertFalse(any(line["fee_type"] == PricingRule.FeeType.OVERTIME for line in quote["fees"]))
+
+    def test_operator_edge_cases_follow_date_and_schedule(self):
+        external = Reservation.RequesterType.EXTERNAL
+        cases = (
+            # (date, start, end, expected operator descriptions)
+            (date(2026, 11, 10), time(8), time(17), set()),  # Tuesday to 5 PM
+            (
+                date(2026, 11, 10),
+                time(8),
+                time(18),
+                {"LED Wall Operator Fee", "Sound System Operator Fee"},
+            ),
+            (
+                date(2026, 11, 10),
+                time(16),
+                time(20),
+                {"LED Wall Operator Fee", "Sound System Operator Fee"},
+            ),
+            (
+                date(2026, 11, 14),
+                time(8),
+                time(12),
+                {"LED Wall Operator Fee", "Sound System Operator Fee"},
+            ),  # Saturday
+            (
+                date(2026, 11, 15),
+                time(8),
+                time(17),
+                {"LED Wall Operator Fee", "Sound System Operator Fee"},
+            ),  # Sunday
+        )
+        for target_date, start, end, expected in cases:
+            with self.subTest(date=target_date, start=start, end=end):
+                quote = self.quote(external, target_date, start, end)
+                descriptions = {
+                    line["description"]
+                    for line in quote["fees"]
+                    if line["fee_type"] == PricingRule.FeeType.OPERATOR
+                }
+                self.assertEqual(descriptions, expected)
+
+    def test_operator_fees_are_evaluated_independently_per_resource(self):
+        external = Reservation.RequesterType.EXTERNAL
+        weekday_evening = date(2026, 11, 10)
+        sound_only = quote_fees(
+            external,
+            facility=self.facility,
+            items=[{"equipment": self.items["Sound System"], "quantity": 1}],
+            start_time=time(16),
+            end_time=time(18),
+            target_date=weekday_evening,
+        )
+        sound_operators = [
+            line
+            for line in sound_only["fees"]
+            if line["fee_type"] == PricingRule.FeeType.OPERATOR
+        ]
+        self.assertEqual(len(sound_operators), 1)
+        self.assertEqual(sound_operators[0]["subtotal"], Decimal("1000.00"))
+
+        led_only = quote_fees(
+            external,
+            facility=self.facility,
+            items=[{"equipment": self.items["LED Wall"], "quantity": 1}],
+            start_time=time(16),
+            end_time=time(18),
+            target_date=weekday_evening,
+        )
+        led_operators = [
+            line
+            for line in led_only["fees"]
+            if line["fee_type"] == PricingRule.FeeType.OPERATOR
+        ]
+        self.assertEqual(len(led_operators), 1)
+        self.assertEqual(led_operators[0]["subtotal"], Decimal("500.00"))
+
+    def test_facility_resource_without_operator_config_still_uses_category_fee(self):
+        # The official catalog assigns Sound System to the Gymnasium with no
+        # resource-level operator configuration. The configured operator fee
+        # must still apply on a weekend or weekday past 5:00 PM.
+        FacilityResource.objects.create(
+            facility=self.facility,
+            equipment=self.items["Sound System"],
+            additional_fee=Decimal("0.00"),
+            operator_available=False,
+            operator_required=False,
+            operator_fee=Decimal("0.00"),
+        )
+        weekend = quote_fees(
+            Reservation.RequesterType.EXTERNAL,
+            facility=self.facility,
+            items=[{"equipment": self.items["Sound System"], "quantity": 1}],
+            start_time=time(8),
+            end_time=time(12),
+            target_date=date(2026, 11, 14),
+        )
+        weekend_operators = [
+            line
+            for line in weekend["fees"]
+            if line["fee_type"] == PricingRule.FeeType.OPERATOR
+        ]
+        self.assertEqual(len(weekend_operators), 1)
+        self.assertEqual(weekend_operators[0]["subtotal"], Decimal("1000.00"))
+
+        weekday = quote_fees(
+            Reservation.RequesterType.EXTERNAL,
+            facility=self.facility,
+            items=[{"equipment": self.items["Sound System"], "quantity": 1}],
+            start_time=time(8),
+            end_time=time(17),
+            target_date=date(2026, 11, 12),
+        )
+        self.assertFalse(
+            any(
+                line["fee_type"] == PricingRule.FeeType.OPERATOR
+                for line in weekday["fees"]
+            )
+        )
+
+    def test_equipment_operator_fee_applies_by_schedule_with_facility_resource(self):
+        equipment = self.items["Sound System"]
+        equipment.operator_fee = Decimal("750.00")
+        equipment.save(update_fields=["operator_fee"])
+        FacilityResource.objects.create(
+            facility=self.facility,
+            equipment=equipment,
+            additional_fee=Decimal("0.00"),
+            operator_fee=Decimal("0.00"),
+        )
+
+        weekday_evening = quote_fees(
+            Reservation.RequesterType.EXTERNAL,
+            facility=self.facility,
+            items=[{"equipment": equipment, "quantity": 1}],
+            start_time=time(16),
+            end_time=time(18),
+            target_date=date(2026, 11, 12),
+        )
+        operator_lines = [
+            line
+            for line in weekday_evening["fees"]
+            if line["fee_type"] == PricingRule.FeeType.OPERATOR
+        ]
+        self.assertEqual(len(operator_lines), 1)
+        self.assertEqual(operator_lines[0]["subtotal"], Decimal("750.00"))
+        self.assertIn("Sound System Operator Fee", operator_lines[0]["description"])
+
+        weekday_day = quote_fees(
+            Reservation.RequesterType.EXTERNAL,
+            facility=self.facility,
+            items=[{"equipment": equipment, "quantity": 1}],
+            start_time=time(8),
+            end_time=time(17),
+            target_date=date(2026, 11, 12),
+        )
+        self.assertFalse(
+            any(
+                line["fee_type"] == PricingRule.FeeType.OPERATOR
+                for line in weekday_day["fees"]
+            )
+        )
+
+    def test_rescheduling_weekday_to_weekend_recalculates_operator_fees(self):
+        reservation = Reservation.objects.create(
+            event_name="External reschedule",
+            facility=self.facility,
+            date=date(2026, 11, 12),  # Thursday
+            start_time=time(8),
+            end_time=time(12),
+            requester_type=Reservation.RequesterType.EXTERNAL,
+        )
+        for name in ("LED Wall", "Sound System"):
+            ReservationItem.objects.create(
+                reservation=reservation,
+                equipment=self.items[name],
+                quantity=1,
+            )
+        self.assertEqual(snapshot_reservation_fees(reservation), Decimal("10500.00"))
+        self.assertFalse(
+            reservation.fees.filter(
+                fee_type=ReservationFee.FeeType.OPERATOR
+            ).exists()
+        )
+
+        reservation.date = date(2026, 11, 14)  # Saturday
+        reservation.save(update_fields=["date"])
+        self.assertEqual(snapshot_reservation_fees(reservation), Decimal("12000.00"))
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.estimated_total, Decimal("12000.00"))
+        operator_fees = reservation.fees.filter(
+            fee_type=ReservationFee.FeeType.OPERATOR
+        )
+        self.assertEqual(operator_fees.count(), 2)
+        self.assertEqual(
+            {fee.description for fee in operator_fees},
+            {"LED Wall Operator Fee", "Sound System Operator Fee"},
+        )
