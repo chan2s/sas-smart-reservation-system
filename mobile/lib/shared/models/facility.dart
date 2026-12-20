@@ -215,8 +215,10 @@ class FacilityResource {
     required this.name,
     required this.category,
     required this.unit,
+    required this.allocationType,
     required this.status,
     required this.statusLabel,
+    required this.equipmentStatus,
     required this.quantity,
     required this.totalQuantity,
     required this.additionalFee,
@@ -236,8 +238,14 @@ class FacilityResource {
   final String name;
   final EquipmentCategory category;
   final String unit;
+
+  /// Allocation policy returned by Django for this facility assignment.
+  final String allocationType;
   final String status;
   final String statusLabel;
+
+  /// Operational status of the underlying equipment.
+  final String equipmentStatus;
   final int quantity;
   final int totalQuantity;
   final String additionalFee;
@@ -266,8 +274,13 @@ class FacilityResource {
           ? EquipmentCategory.other
           : EquipmentCategory.fromJson(category),
       unit: jsonString(json['unit'], fallback: 'unit'),
+      allocationType: jsonString(json['allocation_type'], fallback: 'UNKNOWN'),
       status: jsonString(json['status']),
       statusLabel: jsonString(json['status_label']),
+      equipmentStatus: jsonString(
+        json['equipment_status'],
+        fallback: 'AVAILABLE',
+      ),
       quantity: jsonInt(json['quantity']),
       totalQuantity: jsonInt(json['total_quantity']),
       additionalFee: jsonString(json['additional_fee'], fallback: '0.00'),
@@ -284,10 +297,53 @@ class FacilityResource {
     );
   }
 
-  bool get selectable => isActive && status == 'AVAILABLE';
+  bool belongsToFacility(int id) => facilityId == id;
 
-  int get maxQuantity {
-    if (availability.available > 0) return availability.available;
-    return quantity > 0 ? quantity : totalQuantity;
+  /// Keeps only the assignments installed at [facilityId]. The reservation
+  /// form must never offer equipment assigned to another facility.
+  static List<FacilityResource> forFacility(
+    Iterable<FacilityResource> resources,
+    int facilityId,
+  ) => resources
+      .where((resource) => resource.belongsToFacility(facilityId))
+      .toList();
+
+  /// Fixed facility equipment stays installed at its assignment and ignores
+  /// reservation-overlap stock accounting (Django reports its availability).
+  bool get isFixed => allocationType == 'FIXED';
+
+  /// Assignment and equipment can be used, before stock is considered.
+  bool get isOperational =>
+      isActive &&
+      (allocationType == 'RESERVABLE' || allocationType == 'FIXED') &&
+      status == 'AVAILABLE' &&
+      equipmentStatus == 'AVAILABLE';
+
+  bool get selectable => isOperational && availability.available > 0;
+
+  /// Stock limit for a fresher availability value from the server.
+  int maxQuantityFor(int available) =>
+      isOperational && available > 0 ? available : 0;
+
+  /// Why this assignment cannot be selected, or an empty string when it can.
+  /// The wording mirrors the reason the server reports.
+  String get unavailableReason {
+    if (selectable) return '';
+    if (!isActive) return 'This resource is inactive at this facility';
+    if (status != 'AVAILABLE') return statusLabel;
+    if (equipmentStatus != 'AVAILABLE') {
+      return 'Equipment ${equipmentStatus.toLowerCase().replaceAll('_', ' ')}';
+    }
+    if (allocationType != 'FIXED' && allocationType != 'RESERVABLE') {
+      return 'Refresh equipment availability to continue';
+    }
+    if (availability.underMaintenance > 0 && availability.available == 0) {
+      return 'Under maintenance';
+    }
+    return 'Unavailable for this schedule';
   }
+
+  /// Availability is facility and schedule specific, so use the server value
+  /// directly instead of substituting configured quantity when it is zero.
+  int get maxQuantity => selectable ? availability.available : 0;
 }

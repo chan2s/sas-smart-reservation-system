@@ -11,9 +11,9 @@ Two separate letters may be produced for one reservation:
 
 * GSU requests permission from the configured sound-system custodian to use the
   sound system for an approved Gymnasium reservation.
-* CAS requests permission from the College of Arts and Sciences to use the LED
-  wall for an approved Gymnasium reservation. The requesting organization
-  receives this letter by email as a PDF attachment.
+* Any organization other than CAS requests permission from the College of Arts
+  and Sciences to use the LED wall for an approved Gymnasium reservation. The
+  requesting organization receives this letter by email as a PDF attachment.
 
 The institutional letterhead and DOCX/PDF conversion are the ones already used
 by the external approval-letter pipeline (``approval_documents``); only the
@@ -111,19 +111,24 @@ def _requesting_unit(reservation) -> str:
 
 def _is_cas_requesting(reservation) -> bool:
     """Whether the requesting unit is the College of Arts and Sciences itself."""
-    candidates = set()
-    organization = _requesting_organization(reservation)
-    if organization is not None:
-        candidates.add(organization.acronym)
-        candidates.add(organization.organization_name)
-        candidates.add(organization.display_name)
-    candidates.add(reservation.organization)
-    requester = reservation.requester if reservation.requester_id else None
-    if requester is not None:
-        candidates.add(requester.organization)
+    # The reservation's selected organization is authoritative. For older
+    # internal reservations without that link, use the requester's managed
+    # organization before falling back to the exact free-text snapshot.
+    organization = reservation.organization_ref
+    if organization is None and reservation.requester_id:
+        requester = reservation.requester
         if requester.organization_ref_id:
-            candidates.add(requester.organization_ref.acronym)
-            candidates.add(requester.organization_ref.organization_name)
+            organization = requester.organization_ref
+    if organization is not None:
+        candidates = (
+            organization.acronym,
+            organization.organization_name,
+            organization.display_name,
+        )
+    else:
+        candidates = (reservation.organization,)
+        if reservation.requester_id:
+            candidates += (reservation.requester.organization,)
     normalized = {_text(value).casefold() for value in candidates if _text(value)}
     return bool(normalized & {"cas", "college of arts and sciences"})
 
@@ -150,15 +155,16 @@ def _requested_items(reservation, kind):
 def routing_letter_eligibility(reservation, kind=GSU):
     """Return ``(eligible, reason)`` for one routing letter.
 
-    Both workflow conditions are checked against the current database values:
-    the reservation must belong to an internal requester, and it must be
-    approved with all required reservation information and its required
-    document (the existing event approval letter) on file. The letter is then
-    limited to the Gymnasium and to the equipment it actually requests.
+    Conditions are checked against the current database values. GSU letters
+    remain limited to internal reservations with the existing event approval
+    document. CAS letters are for any non-CAS organization (internal or
+    external) that requests the LED wall; external reservations do not use
+    that event document. Both letters require an approved Gymnasium
+    reservation with the necessary reservation details and actual allocation.
     """
     if kind not in LETTER_KINDS:
         raise ValueError(f"Unknown routing letter kind: {kind!r}")
-    if not reservation.is_internal:
+    if kind == GSU and not reservation.is_internal:
         return False, "Routing letters are only generated for internal reservations."
     if reservation.status != Reservation.Status.APPROVED:
         return False, "Routing letters are only generated for approved reservations."
@@ -179,7 +185,7 @@ def routing_letter_eligibility(reservation, kind=GSU):
             False,
             "Missing required reservation information: " + ", ".join(missing) + ".",
         )
-    if not reservation.has_approval_letter_document:
+    if kind == GSU and not reservation.has_approval_letter_document:
         return False, "The required event approval letter has not been submitted."
     if not _facility_is_gymnasium(reservation):
         return (

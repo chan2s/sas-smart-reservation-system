@@ -661,7 +661,7 @@ export interface ReservationItem {
 /** One snapshotted priced line item on a reservation (external org only). */
 export interface ReservationFee {
   id: number
-  fee_type: 'FACILITY' | 'OVERTIME' | 'EQUIPMENT' | 'OPERATOR'
+  fee_type: 'FACILITY' | 'OVERTIME' | 'EQUIPMENT' | 'OPERATOR' | 'EXTENDED_HOURS'
   fee_type_label: string
   description: string
   /** Formatted quantity, e.g. "100" or "4" (hours). */
@@ -679,7 +679,7 @@ export interface ReservationFee {
  * of truth for every amount.
  */
 export interface PricingFeeLine {
-  fee_type: 'FACILITY' | 'OVERTIME' | 'EQUIPMENT' | 'OPERATOR' | 'ENVIRONMENTAL'
+  fee_type: 'FACILITY' | 'OVERTIME' | 'EQUIPMENT' | 'OPERATOR' | 'ENVIRONMENTAL' | 'EXTENDED_HOURS'
   fee_type_label: string
   description: string
   quantity: string

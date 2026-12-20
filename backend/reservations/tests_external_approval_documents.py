@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 from equipment.models import Equipment, EquipmentCategory
 from facilities.models import Facility, OperatingHour
 from reservations.models import ApprovalLetterSettings, Reservation, ReservationFee, ReservationItem
+from reservations.services.pricing import snapshot_reservation_fees
 from reservations.services import workflow
 
 User = get_user_model()
@@ -146,6 +147,30 @@ class ExternalApprovalDocumentTests(TestCase):
         self.assertIn("____", signatures.cell(6, 0).text)
         self.assertIn("Assistant Campus Director", signatures.cell(7, 0).text)
         self.assertTrue(all("{{" not in value and "}}" not in value for value in all_text.splitlines()))
+
+    @mock.patch("reservations.services.approval_documents._convert_pdf", side_effect=fake_pdf)
+    def test_approval_document_lists_extended_hours_and_calculated_total(self, _convert):
+        self.reservation.start_time = time(14)
+        self.reservation.end_time = time(19)
+        self.reservation.save(update_fields=["start_time", "end_time"])
+        snapshot_reservation_fees(self.reservation)
+        self.reservation.refresh_from_db()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            approved = workflow.approve_reservation(self.reservation, self.admin)
+        approved.refresh_from_db()
+        with approved.generated_approval_docx.open("rb") as saved_docx:
+            doc = Document(BytesIO(saved_docx.read()))
+        all_text = "\n".join(p.text for p in doc.paragraphs) + "\n" + "\n".join(
+            cell.text for table in doc.tables for row in table.rows for cell in row.cells
+        )
+
+        extended_fee = approved.fees.get(fee_type=ReservationFee.FeeType.EXTENDED_HOURS)
+        self.assertEqual(extended_fee.quantity, 2)
+        self.assertEqual(extended_fee.subtotal, Decimal("1300.00"))
+        self.assertIn("Extended Operating Hours Fee", all_text)
+        self.assertIn("PHP 1,300.00", all_text)
+        self.assertIn(f"PHP {approved.estimated_total:,.2f}", all_text)
 
     def test_approval_trigger_generates_pdf_with_installed_libreoffice(self):
         from reservations.services.approval_documents import (

@@ -166,7 +166,7 @@ def _regenerate_letter_and_resend_email(reservation_id, actor_id):
 
 
 def _refresh_routing_letters(reservation_id):
-    """Replace an internal reservation's routing letters after a reschedule.
+    """Replace a reservation's routing letters after a reschedule.
 
     Runs after the reschedule commits. No email is sent from this path, so a
     reschedule never produces a repeated CAS message. A failure is logged only:
@@ -327,14 +327,15 @@ def approve(reschedule_request, actor, comment=""):
                 ),
                 robust=True,
             )
-        else:
-            # The routing letters carry the schedule too. Refresh them from the
-            # committed reservation so a printed copy always matches the new
-            # date and time; no email is involved.
-            transaction.on_commit(
-                lambda pk=reservation.pk: _refresh_routing_letters(pk),
-                robust=True,
-            )
+        # Routing letters carry the schedule too. Refresh them for both
+        # internal and external organizations from the committed reservation
+        # so a printed copy always matches the new date and time; no email is
+        # involved in this path.
+        transaction.on_commit(
+            lambda pk=reservation.pk: _refresh_routing_letters(pk),
+            robust=True,
+        )
+        if reservation.requester_type != Reservation.RequesterType.EXTERNAL:
             if recipient:
                 from notifications.email_service import send_reschedule_approved
 

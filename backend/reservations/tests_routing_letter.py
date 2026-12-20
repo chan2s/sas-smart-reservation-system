@@ -16,9 +16,10 @@ from rest_framework.test import APIClient
 
 from accounts.models import Organization
 from equipment.models import Equipment, EquipmentCategory
-from facilities.models import Facility
+from facilities.models import Facility, OperatingHour
 from reservations.models import ApprovalLetterSettings, Reservation, ReservationItem
 from reservations.services import workflow
+from reservations.services.reschedule import _refresh_routing_letters
 from reservations.services.routing_letters import (
     CAS,
     GSU,
@@ -161,6 +162,12 @@ class RoutingLetterTests(TestCase):
             name="Gymnasium",
             facility_type=Facility.FacilityType.GYMNASIUM,
             capacity=500,
+        )
+        OperatingHour.objects.create(
+            facility=self.facility,
+            day_of_week=date(2026, 12, 15).weekday(),
+            open_time=time(6),
+            close_time=time(22),
         )
         self.avr = Facility.objects.create(
             name="Audio-Visual Room",
@@ -338,15 +345,27 @@ class RoutingLetterTests(TestCase):
     # 4 ------------------------------------------------------------------
     def test_cas_requesting_led_wall_does_not_generate_cas_letter(self):
         reservation = self._make(
-            requester=self.cas_requester, equipment=(self.sound, self.led)
+            status=Reservation.Status.APPROVED,
+            requester=self.cas_requester,
+            equipment=(self.sound, self.led),
         )
-        approved, _deliver = self._approve(reservation)
+        self._generate(reservation)
+        reservation.refresh_from_db()
 
-        self.assertTrue(approved.generated_gso_routing_letter_pdf)
-        self.assertFalse(approved.generated_cas_routing_letter_pdf)
-        eligible, reason = routing_letter_eligibility(approved, CAS)
+        self.assertTrue(reservation.generated_gso_routing_letter_pdf)
+        self.assertFalse(reservation.generated_cas_routing_letter_pdf)
+        eligible, reason = routing_letter_eligibility(reservation, CAS)
         self.assertFalse(eligible)
         self.assertIn("CAS", reason)
+
+    def test_cas_requesting_without_led_wall_does_not_generate_cas_letter(self):
+        reservation = self._make(
+            status=Reservation.Status.APPROVED,
+            requester=self.cas_requester, equipment=(self.sound,)
+        )
+        self._generate(reservation)
+
+        self.assertFalse(reservation.generated_cas_routing_letter_pdf)
 
     # 5 ------------------------------------------------------------------
     def test_reservation_without_sound_system_has_no_gso_letter(self):
@@ -360,28 +379,87 @@ class RoutingLetterTests(TestCase):
 
     # 6 ------------------------------------------------------------------
     def test_reservation_without_led_wall_has_no_cas_letter(self):
-        reservation = self._make(equipment=(self.sound,))
-        approved, _deliver = self._approve(reservation)
+        reservation = self._make(
+            status=Reservation.Status.APPROVED, equipment=(self.sound,)
+        )
+        self._generate(reservation)
+        reservation.refresh_from_db()
 
-        self.assertFalse(approved.generated_cas_routing_letter_pdf)
-        eligible, reason = routing_letter_eligibility(approved, CAS)
+        self.assertFalse(reservation.generated_cas_routing_letter_pdf)
+        eligible, reason = routing_letter_eligibility(reservation, CAS)
         self.assertFalse(eligible)
         self.assertIn("LED Wall", reason)
 
     # 7 ------------------------------------------------------------------
-    def test_external_reservation_never_gets_internal_routing_letters(self):
+    def test_admin_approval_generates_cas_letter_for_external_non_cas_led_wall(self):
         reservation = self._make(
             requester_type=Reservation.RequesterType.EXTERNAL,
             equipment=(self.sound, self.led),
-            with_document=True,
+            with_document=False,
         )
-        self._generate(reservation, send_cas_email=True)
+        approved, _deliver = self._approve(reservation)
+
+        self.assertFalse(approved.generated_gso_routing_letter_pdf)
+        self.assertTrue(approved.generated_cas_routing_letter_pdf)
+        self.assertFalse(routing_letter_eligibility(approved, GSU)[0])
+        self.assertTrue(routing_letter_eligibility(approved, CAS)[0])
+
+    def test_admin_created_reservation_uses_its_linked_non_cas_organization(self):
+        reservation = self._make(
+            status=Reservation.Status.APPROVED,
+            equipment=(self.led,),
+        )
+        reservation.requester = None
+        reservation.organization_ref = self.cba
+        reservation.organization = ""
+        reservation.save(
+            update_fields=["requester", "organization_ref", "organization"]
+        )
+
+        self._generate(reservation)
+
+        self.assertTrue(reservation.generated_cas_routing_letter_pdf)
+        self.assertIn(
+            "College of Business Administration", read_letter(reservation, CAS)
+        )
+
+    def test_external_led_wall_letter_is_refreshed_after_reschedule(self):
+        reservation = self._make(
+            status=Reservation.Status.APPROVED,
+            requester_type=Reservation.RequesterType.EXTERNAL,
+            equipment=(self.led,),
+            with_document=False,
+        )
+        self._generate(reservation)
+        original_generated_at = reservation.generated_cas_routing_letter_at
+
+        reservation.date = date(2026, 12, 22)
+        reservation.save(update_fields=["date"])
+        with mock.patch(
+            "reservations.services.approval_documents._convert_pdf",
+            side_effect=fake_pdf_from_docx,
+        ):
+            _refresh_routing_letters(reservation.pk)
         reservation.refresh_from_db()
 
-        self.assertFalse(reservation.generated_gso_routing_letter_pdf)
+        self.assertTrue(reservation.generated_cas_routing_letter_pdf)
+        self.assertGreater(
+            reservation.generated_cas_routing_letter_at, original_generated_at
+        )
+        self.assertIn("December 22, 2026", read_letter(reservation, CAS))
+
+    def test_external_cas_led_wall_reservation_does_not_get_cas_letter(self):
+        reservation = self._make(
+            status=Reservation.Status.APPROVED,
+            requester_type=Reservation.RequesterType.EXTERNAL,
+            equipment=(self.led,),
+            with_document=False,
+        )
+        reservation.organization = "College of Arts and Sciences"
+        reservation.save(update_fields=["organization"])
+        self._generate(reservation)
+
         self.assertFalse(reservation.generated_cas_routing_letter_pdf)
-        self.assertFalse(routing_letter_eligibility(reservation, GSU)[0])
-        self.assertFalse(routing_letter_eligibility(reservation, CAS)[0])
 
     # 8 ------------------------------------------------------------------
     def test_pending_and_rejected_reservations_get_no_letters(self):
@@ -406,7 +484,7 @@ class RoutingLetterTests(TestCase):
         reservation.refresh_from_db()
 
         self.assertFalse(reservation.generated_gso_routing_letter_pdf)
-        self.assertFalse(reservation.generated_cas_routing_letter_pdf)
+        self.assertTrue(reservation.generated_cas_routing_letter_pdf)
         eligible, reason = routing_letter_eligibility(reservation, GSU)
         self.assertFalse(eligible)
         self.assertIn("approval letter", reason)
@@ -421,6 +499,7 @@ class RoutingLetterTests(TestCase):
         self._generate(reservation)
         reservation.refresh_from_db()
         self.assertFalse(reservation.generated_gso_routing_letter_pdf)
+        self.assertTrue(reservation.generated_cas_routing_letter_pdf)
 
         # The required document arrives later through the existing upload path.
         reservation.approval_letter_image = png_upload("late-letter.png")

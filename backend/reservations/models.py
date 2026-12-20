@@ -247,6 +247,7 @@ class ReservationFee(models.Model):
         EQUIPMENT = "EQUIPMENT", "Equipment"
         OPERATOR = "OPERATOR", "Operator"
         ENVIRONMENTAL = "ENVIRONMENTAL", "Environmental"
+        EXTENDED_HOURS = "EXTENDED_HOURS", "Extended operating hours"
 
     reservation = models.ForeignKey(
         "Reservation", on_delete=models.CASCADE, related_name="fees"

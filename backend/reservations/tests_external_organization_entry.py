@@ -100,6 +100,25 @@ class ExternalOrganizationEntryTestBase(TestCase):
 
 
 class PublicOrganizationEntryTests(ExternalOrganizationEntryTestBase):
+    def test_public_external_submission_persists_extended_hours_pricing(self):
+        response = self.client.post(
+            PUBLIC_SUBMIT_URL,
+            self._public_payload(
+                "Extended Hours Public Organization", start_time="13:00", end_time="19:00"
+            ),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        reservation = Reservation.objects.get(pk=response.json()["id"])
+        fee = reservation.fees.get(fee_type="EXTENDED_HOURS")
+        self.assertEqual(fee.quantity, 2)
+        self.assertEqual(fee.unit_price, 650)
+        self.assertEqual(fee.subtotal, 1300)
+        self.assertEqual(reservation.estimated_total, sum(
+            (line.subtotal for line in reservation.fees.all()), start=0
+        ))
+
     def test_existing_organization_is_reused_and_official_name_kept(self):
         existing = Organization.objects.create(
             organization_name="Test Organization",
@@ -285,6 +304,26 @@ class AdminOrganizationEntryTests(ExternalOrganizationEntryTestBase):
         )
         reservation = Reservation.objects.get(pk=response.json()["id"])
         self.assertEqual(reservation.organization_ref_id, organization.id)
+
+    def test_admin_external_submission_persists_extended_hours_pricing(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            RESERVATIONS_URL,
+            self._admin_payload(
+                "Extended Hours Admin Organization", start_time="13:00", end_time="19:00"
+            ),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        reservation = Reservation.objects.get(pk=response.json()["id"])
+        fee = reservation.fees.get(fee_type="EXTENDED_HOURS")
+        self.assertEqual(fee.quantity, 2)
+        self.assertEqual(fee.unit_price, 650)
+        self.assertEqual(fee.subtotal, 1300)
+        self.assertEqual(reservation.estimated_total, sum(
+            (line.subtotal for line in reservation.fees.all()), start=0
+        ))
 
     def test_admin_existing_name_is_reused_instead_of_created(self):
         existing = Organization.objects.create(

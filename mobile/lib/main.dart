@@ -11,5 +11,5 @@ void main() {
   // Best-effort OS scheduling. Startup never waits for it; in-app triggers
   // (startup, resume, connectivity) remain the primary sync path.
   unawaited(initializeBackgroundSync());
-  runApp(const ProviderScope(child: GsoReserveApp()));
+  runApp(const ProviderScope(child: GsuReserveApp()));
 }

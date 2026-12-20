@@ -18,6 +18,7 @@ from facilities.models import Facility, OperatingHour
 from reservations.models import (
     PricingRule,
     Reservation,
+    ReservationFee,
     RescheduleRequest,
     RescheduleVerification,
 )
@@ -380,6 +381,95 @@ class RescheduleWorkflowTests(TestCase):
         self.assertTrue(
             external.events.filter(event_type="RESCHEDULED").exists()
         )
+
+    def test_admin_reschedule_adds_and_removes_extended_hours_fee(self):
+        gym = Facility.objects.create(
+            name="Reschedule Gymnasium",
+            facility_type=Facility.FacilityType.GYMNASIUM,
+            capacity=500,
+        )
+        OperatingHour.objects.create(
+            facility=gym,
+            day_of_week=self.day.weekday(),
+            open_time=time(6),
+            close_time=time(22),
+        )
+        PricingRule.objects.update(is_active=False)
+        PricingRule.objects.create(
+            fee_type=PricingRule.FeeType.FACILITY,
+            facility_type=Facility.FacilityType.GYMNASIUM,
+            rental_period="WHOLE_DAY",
+            unit=PricingRule.Unit.FLAT,
+            unit_price=Decimal("5000.00"),
+            is_active=True,
+        )
+        PricingRule.objects.create(
+            fee_type=PricingRule.FeeType.ENVIRONMENTAL,
+            unit=PricingRule.Unit.FLAT,
+            unit_price=Decimal("500.00"),
+            is_active=True,
+        )
+        external = self.make_reservation(
+            reference="GSU-RESCHED-EXTENDED",
+            requester_type=Reservation.RequesterType.EXTERNAL,
+        )
+        external.facility = gym
+        external.start_time = time(8)
+        external.end_time = time(17)
+        external.save(update_fields=["facility", "start_time", "end_time"])
+
+        from reservations.services.pricing import snapshot_reservation_fees
+
+        snapshot_reservation_fees(external)
+        external.refresh_from_db()
+        self.assertEqual(external.estimated_total, Decimal("5500.00"))
+
+        self.admin()
+        for end_time, expected_fee in (
+            ("19:00", Decimal("1300.00")),
+            ("17:00", Decimal("0.00")),
+        ):
+            payload = self.payload(
+                reservation_id=external.reservation_id,
+                requested_start_time="08:00",
+                requested_end_time=end_time,
+            )
+            response, sent = self.request_otp(payload, reservation=external)
+            self.assertEqual(response.status_code, 202, response.content)
+            verified = self.verify(
+                external.reservation_id,
+                response.json()["verification_session"],
+                sent["code"],
+            )
+            self.assertEqual(verified.status_code, 200, verified.content)
+            request_row = RescheduleRequest.objects.get(
+                reservation=external, status=RescheduleRequest.Status.PENDING
+            )
+
+            with patch(
+                "reservations.services.approval_documents._convert_pdf",
+                side_effect=fake_pdf,
+            ):
+                with self.captureOnCommitCallbacks(execute=True):
+                    approved = self.client.post(
+                        f"/api/reservations/{external.pk}/approve-reschedule/",
+                        {"request_id": request_row.pk},
+                        format="json",
+                    )
+            self.assertEqual(approved.status_code, 200, approved.content)
+            external.refresh_from_db()
+            extended_fee = external.fees.filter(
+                fee_type=ReservationFee.FeeType.EXTENDED_HOURS
+            ).first()
+            if expected_fee:
+                self.assertIsNotNone(extended_fee)
+                self.assertEqual(extended_fee.subtotal, expected_fee)
+                self.assertEqual(
+                    external.estimated_total, Decimal("6800.00")
+                )
+            else:
+                self.assertIsNone(extended_fee)
+                self.assertEqual(external.estimated_total, Decimal("5500.00"))
 
     @patch("reservations.services.approval_documents._convert_pdf", side_effect=fake_pdf)
     def test_reschedule_approval_regenerates_letter_and_resends_it(self, _convert):

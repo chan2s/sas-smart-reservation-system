@@ -15,7 +15,6 @@ class PublicHomePage extends ConsumerWidget {
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 250,
             pinned: true,
             backgroundColor: AppTheme.brandDark,
             foregroundColor: Colors.white,
@@ -38,68 +37,11 @@ class PublicHomePage extends ConsumerWidget {
                 ),
               const SizedBox(width: 8),
             ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppTheme.brandDark, AppTheme.brand],
-                  ),
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 60, 22, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'NORSU GSU',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Reserve campus facilities\nand resources',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 27,
-                            height: 1.15,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Submit a reservation request, track its status, and '
-                          'manage event details in one place.',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13.5,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ),
+          // The hero sizes to its own text, so small screens and large text
+          // scales scroll instead of clipping. Its gradient starts at the app
+          // bar colour, so the two read as one purple header.
+          const SliverToBoxAdapter(child: _HeroBanner()),
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: SliverList(
@@ -135,11 +77,13 @@ class PublicHomePage extends ConsumerWidget {
                           children: [
                             Icon(Icons.info_outline, color: AppTheme.brand),
                             SizedBox(width: 8),
-                            Text(
-                              'Before you reserve',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                            Expanded(
+                              child: Text(
+                                'Before you reserve',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ],
@@ -200,6 +144,92 @@ class PublicHomePage extends ConsumerWidget {
   }
 }
 
+/// Purple gradient hero of the public landing page.
+///
+/// It takes the height its text needs at the current width, screen height, and
+/// text scale, so no part of it is ever clipped.
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner();
+
+  static const double _horizontalPadding = 22;
+  static const double _topPadding = 24;
+  static const double _bottomPadding = 24;
+  static const double _maxContentWidth = 560;
+
+  static const TextStyle _badgeStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 1.1,
+  );
+  static const TextStyle _headingStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 27,
+    height: 1.15,
+    fontWeight: FontWeight.w900,
+  );
+  static const TextStyle _subtitleStyle = TextStyle(
+    color: Colors.white70,
+    fontSize: 13.5,
+    height: 1.4,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppTheme.brandDark, AppTheme.brand],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          _horizontalPadding,
+          _topPadding,
+          _horizontalPadding,
+          _bottomPadding,
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('NORSU GSU', style: _badgeStyle),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Reserve campus facilities\nand resources',
+                  style: _headingStyle,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Submit a reservation request, track its status, and manage '
+                  'event details in one place.',
+                  style: _subtitleStyle,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ActionCard extends StatelessWidget {
   const _ActionCard({
     required this.icon,
@@ -242,7 +272,15 @@ class _ActionCard extends StatelessWidget {
               style: TextStyle(color: Colors.grey.shade700, height: 1.4),
             ),
             const SizedBox(height: 14),
-            FilledButton(onPressed: onPressed, child: Text(buttonLabel)),
+            // The button keeps its label on one line and wraps instead of
+            // squeezing the card text on narrow screens.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                onPressed: onPressed,
+                child: Text(buttonLabel, textAlign: TextAlign.center),
+              ),
+            ),
           ],
         ),
       ),

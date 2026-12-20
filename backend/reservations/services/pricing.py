@@ -20,17 +20,21 @@ from __future__ import annotations
 
 from datetime import date as date_cls
 from datetime import datetime, time as time_cls, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from django.db import transaction
+from django.utils import timezone
 
 from equipment.models import Equipment, FacilityResource
+from facilities.models import Facility
 
 from ..models import PricingRule, Reservation, ReservationFee
 
 CURRENCY = "PHP"
 TWO_PLACES = Decimal("0.01")
 _SECONDS_PER_HOUR = Decimal("3600")
+EXTENDED_HOURS_RATE = Decimal("650.00")
+NORMAL_CLOSING_TIME = time_cls(17, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -502,6 +506,52 @@ def quote_fees(
         "unit_price": environmental_price,
         "subtotal": environmental_price,
     })
+
+    # External Gymnasium and Dorm Cafeteria bookings pay once for time after
+    # the 5:00 PM closing time. Use the reservation's local date and roll an
+    # end time into the next day when the schedule crosses midnight.
+    if (
+        external
+        and facility is not None
+        and facility.facility_type in {
+            Facility.FacilityType.GYMNASIUM,
+            Facility.FacilityType.CAFETERIA,
+        }
+        and target_date is not None
+        and end_time is not None
+    ):
+        start_datetime = (
+            timezone.make_aware(datetime.combine(target_date, start_time))
+            if start_time
+            else None
+        )
+        end_datetime = timezone.make_aware(datetime.combine(target_date, end_time))
+        if start_datetime is not None and end_datetime <= start_datetime:
+            end_datetime += timedelta(days=1)
+        closing_datetime = timezone.make_aware(
+            datetime.combine(target_date, NORMAL_CLOSING_TIME)
+        )
+        extended_seconds = max(
+            Decimal("0"),
+            Decimal(str((end_datetime - closing_datetime).total_seconds())),
+        )
+        extended_hours = (
+            (extended_seconds / _SECONDS_PER_HOUR).to_integral_value(
+                rounding=ROUND_CEILING
+            )
+            if extended_seconds
+            else Decimal("0")
+        )
+        if extended_hours:
+            fees.append({
+                "fee_type": ReservationFee.FeeType.EXTENDED_HOURS,
+                "description": "Extended Operating Hours Fee",
+                "quantity": extended_hours,
+                "unit": PricingRule.Unit.HOUR,
+                "unit_price": EXTENDED_HOURS_RATE,
+                "subtotal": money(extended_hours * EXTENDED_HOURS_RATE),
+            })
+
     if not external:
         for line in fees:
             line["waived"] = True

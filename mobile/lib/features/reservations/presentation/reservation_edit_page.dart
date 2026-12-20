@@ -527,11 +527,25 @@ class _ReservationEditPageState extends ConsumerState<ReservationEditPage> {
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
+                                              if (resource.isFixed)
+                                                const Text(
+                                                  'Fixed facility equipment',
+                                                  style: TextStyle(
+                                                    color: AppTheme.brand,
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
                                               Text(
-                                                '${resource.availability.available} available',
+                                                resource.selectable
+                                                    ? '${resource.availability.available} available'
+                                                    : resource
+                                                          .unavailableReason,
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: Colors.grey.shade600,
+                                                  color: resource.selectable
+                                                      ? Colors.grey.shade600
+                                                      : Colors.red.shade700,
                                                 ),
                                               ),
                                             ],

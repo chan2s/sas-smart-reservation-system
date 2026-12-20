@@ -134,6 +134,190 @@ void main() {
     });
   });
 
+  group('Facility resource allocation', () {
+    Map<String, dynamic> resourceJson({
+      String allocationType = 'RESERVABLE',
+      String assignmentStatus = 'AVAILABLE',
+      String equipmentStatus = 'AVAILABLE',
+      int available = 2,
+      int reserved = 0,
+      int underMaintenance = 0,
+    }) => {
+      'id': 12,
+      'facility': 4,
+      'equipment_id': 31,
+      'name': 'Gymnasium LED Wall',
+      'unit': 'system',
+      'allocation_type': allocationType,
+      'status': assignmentStatus,
+      'status_label': assignmentStatus == 'AVAILABLE'
+          ? 'Available'
+          : assignmentStatus == 'MAINTENANCE'
+          ? 'Under Maintenance'
+          : 'Unavailable',
+      'equipment_status': equipmentStatus,
+      'quantity': 1,
+      'total_quantity': 1,
+      'is_active': true,
+      'availability': {
+        'total': 1,
+        'available': available,
+        'reserved': reserved,
+        'under_maintenance': underMaintenance,
+        'status': available > 0 ? 'AVAILABLE' : 'UNAVAILABLE',
+      },
+    };
+
+    test('deserializes fixed allocation and uses server availability', () {
+      final resource = FacilityResource.fromJson(
+        resourceJson(allocationType: 'FIXED', available: 1),
+      );
+
+      expect(resource.allocationType, 'FIXED');
+      expect(resource.facilityId, 4);
+      expect(resource.equipmentId, 31);
+      expect(resource.belongsToFacility(4), isTrue);
+      expect(resource.belongsToFacility(9), isFalse);
+      expect(resource.selectable, isTrue);
+      expect(resource.maxQuantity, 1);
+    });
+
+    test('blocks inactive, maintenance and unavailable assignments', () {
+      final underMaintenance = FacilityResource.fromJson(
+        resourceJson(available: 0, underMaintenance: 1),
+      );
+      final nonOperational = FacilityResource.fromJson(
+        resourceJson(equipmentStatus: 'UNAVAILABLE', available: 0),
+      );
+      final assignmentUnavailable = FacilityResource.fromJson(
+        resourceJson(assignmentStatus: 'UNAVAILABLE', available: 0),
+      );
+
+      for (final resource in [
+        underMaintenance,
+        nonOperational,
+        assignmentUnavailable,
+      ]) {
+        expect(resource.selectable, isFalse);
+        expect(resource.maxQuantity, 0);
+      }
+    });
+
+    test('fixed equipment ignores overlapping reservations', () {
+      // Django reports fixed installations independently of reservation
+      // overlaps; two Gymnasium events may both use the LED wall.
+      final first = FacilityResource.fromJson(
+        resourceJson(allocationType: 'FIXED', available: 1, reserved: 4),
+      );
+      final second = FacilityResource.fromJson(
+        resourceJson(allocationType: 'FIXED', available: 1, reserved: 7),
+      );
+
+      for (final resource in [first, second]) {
+        expect(resource.isFixed, isTrue);
+        expect(resource.selectable, isTrue);
+        expect(resource.maxQuantity, 1);
+        expect(resource.unavailableReason, isEmpty);
+      }
+    });
+
+    test('filters out equipment assigned to another facility', () {
+      final gymnasium = FacilityResource.fromJson(
+        resourceJson(allocationType: 'FIXED', available: 1),
+      );
+      final dorm = FacilityResource.fromJson({
+        ...resourceJson(allocationType: 'RESERVABLE', available: 3),
+        'id': 13,
+        'facility': 9,
+        'equipment_id': 40,
+        'name': 'Monobloc chairs',
+      });
+
+      final gymnasiumResources = FacilityResource.forFacility([
+        gymnasium,
+        dorm,
+      ], 4);
+      expect(gymnasiumResources.map((item) => item.name), [
+        'Gymnasium LED Wall',
+      ]);
+
+      final dormResources = FacilityResource.forFacility([gymnasium, dorm], 9);
+      expect(dormResources.map((item) => item.name), ['Monobloc chairs']);
+      expect(
+        FacilityResource.forFacility([gymnasium], 9),
+        isEmpty,
+        reason: 'A fixed item is never offered outside its facility.',
+      );
+    });
+
+    test('fixed equipment outside its facility cannot be selected', () {
+      // The server returns zero availability for a facility where the fixed
+      // item is not installed, and the assignment does not belong to it.
+      final resource = FacilityResource.fromJson(
+        resourceJson(allocationType: 'FIXED', available: 0, reserved: 2),
+      );
+
+      expect(resource.belongsToFacility(9), isFalse);
+      expect(resource.selectable, isFalse);
+      expect(resource.maxQuantity, 0);
+    });
+
+    test('ordinary equipment still respects reservation overlaps', () {
+      final resource = FacilityResource.fromJson(
+        resourceJson(allocationType: 'RESERVABLE', available: 0, reserved: 2),
+      );
+
+      expect(resource.isFixed, isFalse);
+      expect(resource.selectable, isFalse);
+      expect(resource.maxQuantity, 0);
+      expect(resource.unavailableReason, 'Unavailable for this schedule');
+    });
+
+    test('reports why fixed equipment is unavailable', () {
+      expect(
+        FacilityResource.fromJson(
+          resourceJson(
+            allocationType: 'FIXED',
+            available: 0,
+            underMaintenance: 1,
+          ),
+        ).unavailableReason,
+        'Under maintenance',
+      );
+      expect(
+        FacilityResource.fromJson(
+          resourceJson(
+            allocationType: 'FIXED',
+            available: 0,
+            equipmentStatus: 'OUT_OF_SERVICE',
+          ),
+        ).unavailableReason,
+        'Equipment out of service',
+      );
+      expect(
+        FacilityResource.fromJson(
+          resourceJson(
+            allocationType: 'FIXED',
+            assignmentStatus: 'UNAVAILABLE',
+            available: 0,
+          ),
+        ).unavailableReason,
+        'Unavailable',
+      );
+    });
+
+    test('keeps older cached API records readable but not selectable', () {
+      final oldPayload = resourceJson()..remove('allocation_type');
+      oldPayload.remove('equipment_status');
+      final resource = FacilityResource.fromJson(oldPayload);
+
+      expect(resource.allocationType, 'UNKNOWN');
+      expect(resource.equipmentStatus, 'AVAILABLE');
+      expect(resource.selectable, isFalse);
+      expect(resource.maxQuantity, 0);
+    });
+  });
+
   group('Notification deep links', () {
     test('maps a web reservation path to a mobile route', () {
       final notification = AppNotification.fromJson({

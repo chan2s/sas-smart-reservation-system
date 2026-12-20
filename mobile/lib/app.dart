@@ -8,14 +8,14 @@ import 'features/notifications/presentation/unread_controller.dart';
 import 'features/offline/domain/sync_controller.dart';
 import 'features/offline/presentation/offline_status_bar.dart';
 
-class GsoReserveApp extends ConsumerStatefulWidget {
-  const GsoReserveApp({super.key});
+class GsuReserveApp extends ConsumerStatefulWidget {
+  const GsuReserveApp({super.key});
 
   @override
-  ConsumerState<GsoReserveApp> createState() => _GsoReserveAppState();
+  ConsumerState<GsuReserveApp> createState() => _GsuReserveAppState();
 }
 
-class _GsoReserveAppState extends ConsumerState<GsoReserveApp>
+class _GsuReserveAppState extends ConsumerState<GsuReserveApp>
     with WidgetsBindingObserver {
   @override
   void initState() {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -23,6 +24,7 @@ import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../offline/domain/sync_controller.dart';
 import '../../public_reservation/data/public_repository.dart';
+import '../domain/equipment_advisor.dart';
 import '../domain/reservation_draft.dart';
 
 class BookingWizardPage extends ConsumerStatefulWidget {
@@ -41,7 +43,8 @@ class BookingWizardPage extends ConsumerStatefulWidget {
   ConsumerState<BookingWizardPage> createState() => _BookingWizardPageState();
 }
 
-class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
+class _BookingWizardPageState extends ConsumerState<BookingWizardPage>
+    with WidgetsBindingObserver {
   late ReservationDraft _draft;
   int _step = 0;
   bool _checking = false;
@@ -49,7 +52,29 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
   bool _prefilling = false;
   AvailabilityCheck? _availability;
   RecommendationBundle? _recommendations;
-  bool _appliedRecommendations = false;
+
+  /// Debounces typing and stepper taps so only the settled input reaches the
+  /// server. The sequencers drop responses that a newer input superseded.
+  final _recommendDebouncer = Debouncer();
+  final _availabilityDebouncer = Debouncer();
+  final _recommendRequests = RequestSequencer();
+  final _availabilityRequests = RequestSequencer();
+
+  bool _recommendationsLoading = false;
+  String? _recommendationError;
+
+  /// Equipment the requester changed by hand. A recalculated recommendation
+  /// never overwrites these quantities.
+  final Set<int> _manualEquipmentIds = {};
+
+  /// Equipment whose quantity came from the last recommendation.
+  final Set<int> _autoAppliedEquipmentIds = {};
+
+  bool _availabilityLoading = false;
+  String? _availabilityError;
+  DateTime? _availabilityVerifiedAt;
+  bool _availabilityUnverified = true;
+  StreamSubscription<bool>? _connectivitySubscription;
 
   PublicSubmission? _publicSuccess;
   Reservation? _created;
@@ -120,6 +145,12 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _participants.addListener(_onParticipantsChanged);
+    _connectivitySubscription = ref
+        .read(connectivityServiceProvider)
+        .onlineChanges
+        .listen(_onConnectivityChanged);
     _draft = ReservationDraft(
       publicFlow: widget.publicFlow,
       staffFlow: _staffFlow,
@@ -144,6 +175,13 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _participants.removeListener(_onParticipantsChanged);
+    _connectivitySubscription?.cancel();
+    _recommendDebouncer.dispose();
+    _availabilityDebouncer.dispose();
+    _recommendRequests.cancel();
+    _availabilityRequests.cancel();
     for (final controller in [
       _eventName,
       _purpose,
@@ -252,6 +290,187 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     _contactPhone.text = _draft.contactPhone;
     _organizationName.text = _draft.organizationName;
   }
+
+  // --- Live recommendation and availability --------------------------------
+
+  bool get _scheduleComplete {
+    if (_draft.facility == null || _draft.date == null) return false;
+    final start = AppTime.parseTime(_draft.startTime);
+    final end = AppTime.parseTime(_draft.endTime);
+    return start != null &&
+        end != null &&
+        end.$1 * 60 + end.$2 > start.$1 * 60 + start.$2;
+  }
+
+  /// Participant text is the source of truth for recommendations, so the
+  /// recommendation follows every keystroke instead of waiting for Continue.
+  void _onParticipantsChanged() {
+    final value = int.tryParse(_participants.text.trim()) ?? 0;
+    if (value == _draft.expectedParticipants) return;
+    _draft.expectedParticipants = value;
+    _scheduleRecommendation();
+  }
+
+  void _onConnectivityChanged(bool online) {
+    if (!mounted) return;
+    if (online) {
+      // Connectivity returned: cached availability is no longer the best
+      // answer, so verify again.
+      _scheduleAvailabilityRefresh(immediate: true);
+      _scheduleRecommendation(immediate: true);
+    } else {
+      setState(() {
+        _availabilityUnverified = true;
+        _availabilityError = null;
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _scheduleComplete) {
+      // The form may have been in the background while stock changed.
+      _scheduleAvailabilityRefresh(immediate: true);
+    }
+  }
+
+  bool get _recommendationReady =>
+      _draft.facility != null &&
+      _draft.eventType.isNotEmpty &&
+      _draft.expectedParticipants > 0;
+
+  String get _recommendationSignature => [
+    _draft.facility?.id ?? '',
+    _draft.eventType,
+    _draft.expectedParticipants,
+    _draft.dateValue,
+    _draft.startTime,
+    _draft.endTime,
+    _draft.requesterType,
+  ].join('|');
+
+  String get _itemSignature {
+    final entries = _draft.items.values
+        .where((item) => item.quantity > 0)
+        .map((item) => '${item.equipmentId}:${item.quantity}:${item.operator}')
+        .toList()
+      ..sort();
+    return entries.join(',');
+  }
+
+  String get _availabilitySignature => [
+    _draft.facility?.id ?? '',
+    _draft.dateValue,
+    _draft.startTime,
+    _draft.endTime,
+    _itemSignature,
+  ].join('|');
+
+  void _scheduleRecommendation({bool immediate = false}) {
+    _recommendDebouncer.cancel();
+    if (!_recommendationReady) {
+      _recommendRequests.cancel();
+      if (_recommendations != null ||
+          _autoAppliedEquipmentIds.isNotEmpty ||
+          _recommendationError != null) {
+        setState(() {
+          _recommendations = null;
+          _recommendationError = null;
+          _recommendationsLoading = false;
+          // Participant count is gone or the facility changed, so a quantity
+          // this form added automatically is no longer justified.
+          for (final id in _autoAppliedEquipmentIds) {
+            _draft.items.remove(id);
+          }
+          _autoAppliedEquipmentIds.clear();
+        });
+      }
+      return;
+    }
+    if (immediate) {
+      unawaited(_recommend());
+      return;
+    }
+    _recommendDebouncer.schedule(() => _recommend());
+  }
+
+  /// Merges a new recommendation into the draft without overwriting values
+  /// the requester typed.
+  void _applyRecommendations(RecommendationBundle bundle) {
+    final recommendedIds = <int>{};
+    for (final recommendation in bundle.recommendations) {
+      recommendedIds.add(recommendation.equipmentId);
+      if (recommendation.recommended <= 0) continue;
+      if (_manualEquipmentIds.contains(recommendation.equipmentId)) continue;
+      final existing = _draft.items[recommendation.equipmentId];
+      if (existing != null &&
+          !_autoAppliedEquipmentIds.contains(recommendation.equipmentId)) {
+        continue; // The requester added this item themselves.
+      }
+      _draft.items[recommendation.equipmentId] = DraftItem(
+        equipmentId: recommendation.equipmentId,
+        name: recommendation.name,
+        unit: existing?.unit ?? 'unit',
+        quantity: recommendation.recommended,
+        operator: existing?.operator ?? false,
+      );
+      _autoAppliedEquipmentIds.add(recommendation.equipmentId);
+    }
+    for (final id in _autoAppliedEquipmentIds.toList()) {
+      if (recommendedIds.contains(id)) continue;
+      _draft.items.remove(id);
+      _autoAppliedEquipmentIds.remove(id);
+    }
+  }
+
+  void _scheduleAvailabilityRefresh({bool immediate = false}) {
+    _availabilityDebouncer.cancel();
+    _availabilityRequests.cancel();
+    if (!_scheduleComplete) {
+      if (_availability != null || !_availabilityUnverified) {
+        setState(() {
+          _availability = null;
+          _availabilityError = null;
+          _availabilityLoading = false;
+          _availabilityUnverified = true;
+        });
+      }
+      return;
+    }
+    // Until the new answer arrives, the previous one is no longer confirmed.
+    if (!_availabilityUnverified) {
+      setState(() {
+        _availabilityUnverified = true;
+        _availabilityError = null;
+      });
+    }
+    if (immediate) {
+      unawaited(_checkAvailability());
+      return;
+    }
+    _availabilityDebouncer.schedule(() => _checkAvailability());
+  }
+
+  /// A fresh server value for one resource from the latest check, if the
+  /// check covers the current schedule.
+  AvailabilityItem? _liveItemFor(int equipmentId) {
+    final report = _availability;
+    if (report == null) return null;
+    return report.items
+        .where((item) => item.equipmentId == equipmentId)
+        .firstOrNull;
+  }
+
+  AvailabilityStatus get _availabilityStatus => describeAvailability(
+    scheduleComplete: _scheduleComplete,
+    checking: _checking || _availabilityLoading,
+    // An unverified answer stays unverified until a check succeeds, even when
+    // an older report is still in memory.
+    offline: _networkUnavailable || _availabilityUnverified,
+    error: _availabilityError,
+    report: _availability,
+    verifiedAt: _availabilityVerifiedAt,
+  );
 
   bool _validPhone(String raw) {
     final phone = raw.replaceAll(RegExp(r'[\s\-()]'), '');
@@ -450,22 +669,40 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     }
     if (_currentStep == 'Details') {
       _syncDraftToControllers();
-      _maybeRecommend();
+      _scheduleRecommendation(immediate: true);
     }
   }
 
   void _back() {
     if (_step == 0) {
       context.pop();
-    } else {
-      setState(() => _step--);
+      return;
+    }
+    setState(() => _step--);
+    if (_currentStep == 'Details' || _currentStep == 'Schedule') {
+      // Returning to the form may bring back stock that changed meanwhile.
+      _scheduleAvailabilityRefresh(immediate: true);
+      _scheduleRecommendation(immediate: true);
     }
   }
 
   Future<bool> _checkAvailability({bool showDialogOnConflict = false}) async {
+    if (!_scheduleComplete) {
+      if (mounted) {
+        setState(() {
+          _availability = null;
+          _availabilityError = null;
+          _availabilityUnverified = true;
+        });
+      }
+      return false;
+    }
+    final signature = _availabilitySignature;
+    final token = _availabilityRequests.begin();
     setState(() {
       _checking = true;
-      _availability = null;
+      _availabilityLoading = true;
+      _availabilityError = null;
     });
     try {
       final payload = _draft.toAvailabilityPayload();
@@ -474,9 +711,13 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
           : await ref
                 .read(reservationRepositoryProvider)
                 .checkAvailability(payload);
-      if (!mounted) return false;
+      if (!mounted || !_availabilityRequests.isCurrent(token)) return false;
+      // A newer schedule or selection already exists, so this answer is old.
+      if (signature != _availabilitySignature) return false;
       setState(() {
         _availability = check;
+        _availabilityVerifiedAt = DateTime.now();
+        _availabilityUnverified = false;
         _networkUnavailable = false;
       });
       if (!check.ok) {
@@ -485,34 +726,49 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
       }
       return true;
     } on ApiException catch (error) {
-      if (!mounted) return false;
+      if (!mounted || !_availabilityRequests.isCurrent(token)) return false;
       if (error.isConflict && error.data != null) {
         final report = AvailabilityCheck.fromConflict(error.data!);
         setState(() {
           _availability = report;
+          _availabilityVerifiedAt = DateTime.now();
+          _availabilityUnverified = false;
           _networkUnavailable = false;
         });
         if (showDialogOnConflict) await _showConflict(report);
       } else {
         setState(() {
           _networkUnavailable = error.isNetwork || error.status >= 500;
+          _availabilityUnverified = true;
+          _availabilityError = error.message;
         });
         if (_canQueueOffline) {
           showInfoSnack(
             context,
-            'You are offline. This request will be saved on this device and '
-            'availability will be rechecked by the server when it syncs.',
+            'You are offline. Availability cannot be verified now. This '
+            'request will be saved on this device and checked by the server '
+            'when it syncs.',
           );
-        } else {
+        } else if (showDialogOnConflict) {
           showInfoSnack(context, error.message, error: true);
         }
       }
       return false;
     } catch (error) {
+      if (!mounted || !_availabilityRequests.isCurrent(token)) return false;
+      setState(() {
+        _availabilityError = '$error';
+        _availabilityUnverified = true;
+      });
       if (mounted) showErrorSnack(context, error);
       return false;
     } finally {
-      if (mounted) setState(() => _checking = false);
+      if (mounted && _availabilityRequests.isCurrent(token)) {
+        setState(() {
+          _checking = false;
+          _availabilityLoading = false;
+        });
+      }
     }
   }
 
@@ -572,7 +828,10 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                             ..startTime = slot.startTime
                             ..endTime = slot.endTime;
                           _availability = null;
+                          _availabilityUnverified = true;
                         });
+                        _scheduleRecommendation(immediate: true);
+                        _scheduleAvailabilityRefresh(immediate: true);
                         Navigator.pop(dialogContext);
                       },
                       child: Text(
@@ -619,18 +878,19 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     }
   }
 
-  Future<void> _maybeRecommend() async {
-    if (_appliedRecommendations) return;
-    if (_draft.eventType.isEmpty || _draft.expectedParticipants < 1) return;
-    await _recommend();
-  }
-
   Future<void> _recommend() async {
     _syncControllersToDraft();
-    if (_draft.eventType.isEmpty || _draft.expectedParticipants < 1) {
+    if (!_recommendationReady) {
       _snackError('Choose an event type and participant count first.');
       return;
     }
+    final signature = _recommendationSignature;
+    final quantitySignature = _itemSignature;
+    final token = _recommendRequests.begin();
+    setState(() {
+      _recommendationsLoading = true;
+      _recommendationError = null;
+    });
     try {
       final bundle = widget.publicFlow
           ? await ref
@@ -639,29 +899,57 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
           : await ref
                 .read(reservationRepositoryProvider)
                 .recommendations(_draft.toRecommendationPayload());
-      if (!mounted) return;
+      if (!mounted || !_recommendRequests.isCurrent(token)) return;
+      if (signature != _recommendationSignature) return;
       setState(() {
         _recommendations = bundle;
-        if (!_appliedRecommendations) {
-          for (final recommendation in bundle.recommendations) {
-            if (recommendation.recommended <= 0) continue;
-            if (_draft.items.containsKey(recommendation.equipmentId)) continue;
-            _draft.items[recommendation.equipmentId] = DraftItem(
-              equipmentId: recommendation.equipmentId,
-              name: recommendation.name,
-              unit: 'unit',
-              quantity: recommendation.recommended,
-            );
-          }
-          _appliedRecommendations = true;
-        }
-        _availability = null;
+        _recommendationsLoading = false;
+        _applyRecommendations(bundle);
       });
+      // Only changed quantities need the availability endpoint to run again.
+      if (_itemSignature != quantitySignature) {
+        _scheduleAvailabilityRefresh();
+      }
     } on ApiException catch (error) {
-      if (mounted) showInfoSnack(context, error.message, error: true);
+      if (!mounted || !_recommendRequests.isCurrent(token)) return;
+      setState(() {
+        _recommendations = null;
+        _recommendationError = error.message;
+        _recommendationsLoading = false;
+      });
     } catch (error) {
-      if (mounted) showErrorSnack(context, error);
+      if (!mounted || !_recommendRequests.isCurrent(token)) return;
+      setState(() {
+        _recommendations = null;
+        _recommendationError = '$error';
+        _recommendationsLoading = false;
+      });
     }
+  }
+
+  /// Manual quantity change: stop auto-applying for this item and refresh the
+  /// availability that the new request needs.
+  void _onQuantityChanged(
+    FacilityResource resource,
+    int quantity,
+    bool operator,
+  ) {
+    setState(() {
+      _manualEquipmentIds.add(resource.equipmentId);
+      _autoAppliedEquipmentIds.remove(resource.equipmentId);
+      if (quantity <= 0) {
+        _draft.items.remove(resource.equipmentId);
+      } else {
+        _draft.items[resource.equipmentId] = DraftItem(
+          equipmentId: resource.equipmentId,
+          name: resource.name,
+          unit: resource.unit,
+          quantity: quantity,
+          operator: operator,
+        );
+      }
+    });
+    _scheduleAvailabilityRefresh();
   }
 
   Future<void> _pickApprovalLetter() async {
@@ -689,7 +977,17 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     if (!_networkUnavailable) {
       final ok = await _checkAvailability(showDialogOnConflict: true);
       if (!ok && !_canQueueOffline) {
-        setState(() => _step = _steps.indexOf('Schedule'));
+        // Equipment conflicts are fixed on the details step (quantities);
+        // schedule conflicts on the schedule step.
+        final equipmentConflict = _availability?.problems.any(
+              (problem) => problem.type == 'equipment',
+            ) ??
+            false;
+        setState(() {
+          _step = _steps.indexOf(
+            equipmentConflict ? 'Details' : 'Schedule',
+          );
+        });
         return;
       }
     }
@@ -731,11 +1029,39 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         });
       } on ApiException catch (error) {
         final offline = error.isNetwork || error.status >= 500;
-        if (!offline) rethrow;
+        if (!offline) {
+          // The server is the final authority: a 400/409 conflict means the
+          // earlier availability changed. Show the new numbers and let the
+          // requester adjust instead of pretending the request succeeded.
+          if (error.isConflict && error.data != null) {
+            final report = AvailabilityCheck.fromConflict(error.data!);
+            if (!mounted) return;
+            setState(() {
+              _availability = report;
+              _availabilityVerifiedAt = DateTime.now();
+              _availabilityUnverified = false;
+              _step = _steps.indexOf('Details');
+            });
+            await _showConflict(report);
+            return;
+          }
+          rethrow;
+        }
         await _queueOffline();
       }
     } on ApiException catch (error) {
       if (!mounted) return;
+      if (error.availability.isNotEmpty) {
+        final report = AvailabilityCheck.fromConflict(error.data!);
+        setState(() {
+          _availability = report;
+          _availabilityVerifiedAt = DateTime.now();
+          _availabilityUnverified = false;
+          _step = _steps.indexOf('Details');
+        });
+        await _showConflict(report);
+        return;
+      }
       final fields = error.fieldErrors;
       showInfoSnack(
         context,
@@ -1427,9 +1753,15 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                         _draft.facility = facility;
                         _draft.items.clear();
                         _availability = null;
+                        _availabilityError = null;
+                        _availabilityUnverified = true;
                         _recommendations = null;
-                        _appliedRecommendations = false;
+                                      _recommendationError = null;
+                        _manualEquipmentIds.clear();
+                        _autoAppliedEquipmentIds.clear();
                       });
+                      _scheduleRecommendation();
+                      _scheduleAvailabilityRefresh();
                     },
                   ),
                 ),
@@ -1584,9 +1916,12 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                   ],
                 ),
         ),
-        if (_availability != null) ...[
+        if (_scheduleComplete) ...[
           const SizedBox(height: 12),
-          _AvailabilityCard(report: _availability!),
+          _AvailabilityCard(
+            report: _availability,
+            status: _availabilityStatus,
+          ),
         ],
       ],
     );
@@ -1605,8 +1940,11 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
     setState(() {
       _draft.date = selected;
       _availability = null;
+      _availabilityUnverified = true;
       _booked = const [];
     });
+    _scheduleRecommendation();
+    _scheduleAvailabilityRefresh();
     await _loadBookedDates();
   }
 
@@ -1640,7 +1978,10 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         _draft.endTime = value;
       }
       _availability = null;
+      _availabilityUnverified = true;
     });
+    _scheduleRecommendation();
+    _scheduleAvailabilityRefresh();
   }
 
   // --- Details step --------------------------------------------------------
@@ -1692,9 +2033,9 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                   setState(() {
                     _draft.eventType = value ?? '';
                     _recommendations = null;
-                    _appliedRecommendations = false;
+                    _recommendationError = null;
                   });
-                  _recommend();
+                  _scheduleRecommendation();
                 },
               ),
               const SizedBox(height: 12),
@@ -1702,8 +2043,11 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                 controller: _participants,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                // The listener recalculates the recommendation on every edit;
+                // the request is debounced, so typing 200 sends one request.
                 decoration: const InputDecoration(
                   labelText: 'Expected participants',
+                  helperText: 'Chair recommendations follow this number.',
                 ),
               ),
               const SizedBox(height: 12),
@@ -1772,72 +2116,85 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_recommendations != null &&
-                  _recommendations!.recommendations.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppTheme.brand.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Suggested for this event',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      for (final item in _recommendations!.recommendations)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '${item.name}: ${item.recommended}'
-                            '${item.warning != null ? ' — ${item.warning}' : ''}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
+              _RecommendationPanel(
+                ready: _recommendationReady,
+                loading: _recommendationsLoading,
+                error: _recommendationError,
+                participants: _draft.expectedParticipants,
+                recommendations:
+                    _recommendations?.recommendations ?? const [],
+                selectedQuantity: (id) => _draft.items[id]?.quantity ?? 0,
+                availableQuantity: (id) {
+                  final live = _liveItemFor(id);
+                  if (live != null) return live.available;
+                  return _recommendations?.recommendations
+                          .firstWhereOrNull(
+                            (item) => item.equipmentId == id,
+                          )
+                          ?.available ??
+                      0;
+                },
+                onQuantity: (recommendation, quantity) {
+                  final resource = resources.valueOrNull
+                      ?.where((item) => item.equipmentId == recommendation.equipmentId)
+                      .firstOrNull;
+                  if (resource == null) return;
+                  _onQuantityChanged(
+                    resource,
+                    quantity,
+                    _draft.items[recommendation.equipmentId]?.operator ?? false,
+                  );
+                },
+                onRetry: _recommend,
+              ),
+              const SizedBox(height: 10),
               resources.when(
                 loading: () => const LinearProgressIndicator(),
                 error: (error, _) => ErrorView(message: '$error'),
                 data: (list) {
-                  if (list.isEmpty) {
+                  final facilityId = facility?.id;
+                  final scopedResources = facilityId == null
+                      ? const <FacilityResource>[]
+                      : FacilityResource.forFacility(list, facilityId);
+                  if (scopedResources.isEmpty) {
                     return const Text(
                       'This facility has no additional resources configured.',
                       style: TextStyle(fontSize: 12.5, color: Colors.grey),
                     );
                   }
+                  final recommendedIds = {
+                    for (final item
+                        in _recommendations?.recommendations ?? const [])
+                      item.equipmentId,
+                  };
+                  final otherResources = scopedResources
+                      .where((resource) =>
+                          !recommendedIds.contains(resource.equipmentId))
+                      .toList();
                   return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final resource in list)
-                        _ResourceTile(
-                          resource: resource,
-                          item: _draft.items[resource.equipmentId],
-                          onChanged: (quantity, operator) {
-                            setState(() {
-                              if (quantity <= 0) {
-                                _draft.items.remove(resource.equipmentId);
-                              } else {
-                                _draft.items[resource.equipmentId] = DraftItem(
-                                  equipmentId: resource.equipmentId,
-                                  name: resource.name,
-                                  unit: resource.unit,
-                                  quantity: quantity,
-                                  operator: operator,
-                                );
-                              }
-                              _availability = null;
-                            });
-                          },
+                      if (otherResources.isNotEmpty) ...[
+                        const Text(
+                          'Other equipment at this facility',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
                         ),
+                        const SizedBox(height: 6),
+                        for (final resource in otherResources)
+                          _ResourceTile(
+                            resource: resource,
+                            item: _draft.items[resource.equipmentId],
+                            liveAvailable: _liveItemFor(
+                              resource.equipmentId,
+                            )?.available,
+                            cached: _availabilityUnverified,
+                            onChanged: (quantity, operator) =>
+                                _onQuantityChanged(resource, quantity, operator),
+                          ),
+                      ],
                     ],
                   );
                 },
@@ -1848,20 +2205,32 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         const SizedBox(height: 12),
         SectionCard(
           title: 'Pricing & availability',
+          trailing: _AvailabilityChip(status: _availabilityStatus),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _AvailabilityNotice(status: _availabilityStatus),
+              if (_availabilityStatus.phase ==
+                      AvailabilityPhase.unverified ||
+                  _availabilityStatus.phase == AvailabilityPhase.failed)
+                const OfflineBanner(
+                  icon: Icons.help_outline_rounded,
+                  message:
+                      'Unverified: cached values are not confirmed for this '
+                      'schedule. The server checks again at submission.',
+                ),
+              const SizedBox(height: 8),
               if (_availability?.pricing != null)
                 _PricingQuoteView(quote: _availability!.pricing!)
               else
                 const Text(
-                  'Check availability to see the official quote. Fees are always '
-                  'computed by the server.',
+                  'Availability is checked automatically when the schedule or '
+                  'equipment changes. Fees are always computed by the server.',
                   style: TextStyle(fontSize: 12.5, color: Colors.grey),
                 ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                onPressed: _checking
+                onPressed: _checking || !_scheduleComplete
                     ? null
                     : () async {
                         final ok = await _checkAvailability(
@@ -1875,7 +2244,7 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
                         }
                       },
                 icon: const Icon(Icons.fact_check_outlined),
-                label: const Text('Check availability'),
+                label: const Text('Refresh availability'),
               ),
             ],
           ),
@@ -1981,7 +2350,10 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
         SectionCard(
           title: 'Event',
           trailing: TextButton(
-            onPressed: () => setState(() => _step = _steps.indexOf('Details')),
+            onPressed: () {
+              setState(() => _step = _steps.indexOf('Details'));
+              _scheduleAvailabilityRefresh(immediate: true);
+            },
             child: const Text('Edit'),
           ),
           child: Column(
@@ -2023,24 +2395,18 @@ class _BookingWizardPageState extends ConsumerState<BookingWizardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.check_circle,
-                    color: AppTheme.brand,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _availability?.ok == true
-                          ? 'The latest server check found no conflicts.'
-                          : 'Availability will be rechecked when you submit.',
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                ],
-              ),
+              _AvailabilityNotice(status: _availabilityStatus),
+              if (_availabilityStatus.phase ==
+                      AvailabilityPhase.unverified ||
+                  _availabilityStatus.phase == AvailabilityPhase.failed) ...[
+                const SizedBox(height: 8),
+                const OfflineBanner(
+                  icon: Icons.help_outline_rounded,
+                  message:
+                      'Availability is unverified. The server checks it again '
+                      'when this reservation is submitted and may reject it.',
+                ),
+              ],
               const SizedBox(height: 8),
               if (quote != null)
                 _PricingQuoteView(quote: quote)
@@ -2235,17 +2601,31 @@ class _ResourceTile extends StatelessWidget {
     required this.resource,
     required this.item,
     required this.onChanged,
+    this.liveAvailable,
+    this.cached = false,
   });
 
   final FacilityResource resource;
   final DraftItem? item;
   final void Function(int quantity, bool operator) onChanged;
 
+  /// Fresher quantity from the latest availability response, when present.
+  final int? liveAvailable;
+
+  /// The displayed quantities came from the local cache, not the server.
+  final bool cached;
+
   @override
   Widget build(BuildContext context) {
     final quantity = item?.quantity ?? 0;
     final operator = item?.operator ?? resource.operatorRequired;
-    final max = resource.maxQuantity;
+    final available = liveAvailable ?? resource.availability.available;
+    final max = resource.maxQuantityFor(available);
+    final unavailableReason = !resource.isOperational
+        ? resource.unavailableReason
+        : available <= 0
+        ? 'Unavailable for this schedule'
+        : '';
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
@@ -2268,13 +2648,44 @@ class _ResourceTile extends StatelessWidget {
                         fontSize: 13.5,
                       ),
                     ),
+                    if (resource.isFixed)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 3),
+                        child: Text(
+                          'Fixed facility equipment',
+                          style: TextStyle(
+                            color: AppTheme.brand,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     Text(
-                      '${resource.category.name} • ${resource.availability.available} available of ${resource.totalQuantity}',
+                      '${resource.category.name} • $available available of '
+                      '${resource.totalQuantity}${cached ? ' (cached)' : ''}',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade600,
+                        color: cached ? AppTheme.warning : Colors.grey.shade600,
                       ),
                     ),
+                    if (unavailableReason.isNotEmpty)
+                      Text(
+                        unavailableReason,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.red.shade700,
+                        ),
+                      ),
+                    if (quantity > available && available >= 0)
+                      Text(
+                        'Selected $quantity, but only $available available. '
+                        'Reduce the quantity before submitting.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.warning,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     if (resource.additionalFee != '0.00' &&
                         resource.additionalFee.isNotEmpty)
                       Text(
@@ -2333,26 +2744,346 @@ class _ResourceTile extends StatelessWidget {
   }
 }
 
-class _AvailabilityCard extends StatelessWidget {
-  const _AvailabilityCard({required this.report});
+class _RecommendationPanel extends StatelessWidget {
+  const _RecommendationPanel({
+    required this.ready,
+    required this.loading,
+    required this.error,
+    required this.participants,
+    required this.recommendations,
+    required this.selectedQuantity,
+    required this.availableQuantity,
+    required this.onQuantity,
+    required this.onRetry,
+  });
 
-  final AvailabilityCheck report;
+  final bool ready;
+  final bool loading;
+  final String? error;
+  final int participants;
+  final List<ResourceRecommendation> recommendations;
+  final int Function(int equipmentId) selectedQuantity;
+  final int Function(int equipmentId) availableQuantity;
+  final void Function(ResourceRecommendation, int) onQuantity;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      title: 'Availability check',
-      trailing: StatusChip(
-        status: report.ok ? 'AVAILABLE' : 'UNAVAILABLE',
-        label: report.ok ? 'Available' : 'Conflict',
+    if (!ready) {
+      return const Text(
+        'Enter the event type and expected participants. The suggested chair '
+        'quantity appears here automatically.',
+        style: TextStyle(fontSize: 12.5, color: Colors.grey),
+      );
+    }
+    if (loading) {
+      return Row(
+        children: [
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Calculating the recommendation for $participants '
+              'participants…',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+          ),
+        ],
+      );
+    }
+    if (error != null) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppTheme.warning.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'The recommendation could not be checked. Availability is still '
+              'verified separately.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              error!,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (recommendations.isEmpty) {
+      return Text(
+        'No equipment recommendation is configured for this event type and '
+        'participant count.',
+        style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppTheme.brand.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(report.message, style: const TextStyle(fontSize: 12.5)),
-          if (report.problems.isNotEmpty) ...[
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome, size: 16, color: AppTheme.brand),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Recommended for $participants participants',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final recommendation in recommendations)
+            _RecommendationTile(
+              feedback: RecommendationFeedback(
+                recommendation: recommendation,
+                selected: selectedQuantity(recommendation.equipmentId),
+                available: availableQuantity(recommendation.equipmentId),
+              ),
+              onQuantity: (quantity) =>
+                  onQuantity(recommendation, quantity),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecommendationTile extends StatelessWidget {
+  const _RecommendationTile({required this.feedback, required this.onQuantity});
+
+  final RecommendationFeedback feedback;
+  final ValueChanged<int> onQuantity;
+
+  Color get _matchColor => switch (feedback.match) {
+    RecommendationMatch.meets => AppTheme.success,
+    RecommendationMatch.above => AppTheme.information,
+    RecommendationMatch.below => AppTheme.warning,
+    RecommendationMatch.exceedsStock => AppTheme.error,
+    RecommendationMatch.notSelected => Colors.grey,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final recommendation = feedback.recommendation;
+    final selected = feedback.selected;
+    final available = feedback.available;
+    final canIncrease = available > 0 && selected < available;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  recommendation.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: _matchColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  feedback.matchLabel,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: _matchColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Recommended: ${recommendation.recommended} · '
+            'Selected: $selected · Available: $available',
+            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+          ),
+          if (feedback.reason.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                feedback.reason,
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(
+              feedback.comparisonMessage,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: _matchColor,
+              ),
+            ),
+          ),
+          if (feedback.stockShortage)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                recommendation.warning ??
+                    'The configured rule needs ${recommendation.quantity}, '
+                        'but only $available are available for this schedule.',
+                style: TextStyle(fontSize: 11, color: AppTheme.warning),
+              ),
+            ),
+          Row(
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: selected <= 0 ? null : () => onQuantity(selected - 1),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                '$selected',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: canIncrease ? () => onQuantity(selected + 1) : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+              const Spacer(),
+              if (recommendation.recommended > 0 &&
+                  selected != recommendation.recommended)
+                TextButton(
+                  onPressed: () => onQuantity(
+                    recommendation.recommended > available
+                        ? available
+                        : recommendation.recommended,
+                  ),
+                  child: Text('Use ${recommendation.recommended}'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AvailabilityChip extends StatelessWidget {
+  const _AvailabilityChip({required this.status});
+
+  final AvailabilityStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final code = switch (status.tone) {
+      StatusTone.positive => 'AVAILABLE',
+      StatusTone.negative => 'UNAVAILABLE',
+      StatusTone.warning => 'PARTIAL',
+      StatusTone.neutral => 'ACTIVE',
+    };
+    return StatusChip(status: code, label: status.label);
+  }
+}
+
+class _AvailabilityNotice extends StatelessWidget {
+  const _AvailabilityNotice({required this.status});
+
+  final AvailabilityStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status.tone) {
+      StatusTone.positive => AppTheme.success,
+      StatusTone.negative => AppTheme.error,
+      StatusTone.warning => AppTheme.warning,
+      StatusTone.neutral => Colors.grey.shade600,
+    };
+    final verified = status.verifiedAt;
+    final verifiedLabel = verified == null
+        ? ''
+        : ' Last checked at '
+              '${verified.hour.toString().padLeft(2, '0')}:'
+              '${verified.minute.toString().padLeft(2, '0')}.';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline, size: 16, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '${status.detail}$verifiedLabel',
+            style: TextStyle(fontSize: 12, color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AvailabilityCard extends StatelessWidget {
+  const _AvailabilityCard({required this.report, required this.status});
+
+  final AvailabilityCheck? report;
+  final AvailabilityStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      title: 'Availability',
+      trailing: _AvailabilityChip(status: status),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AvailabilityNotice(status: status),
+          if (status.phase == AvailabilityPhase.unverified ||
+              status.phase == AvailabilityPhase.failed) ...[
             const SizedBox(height: 8),
-            for (final problem in report.problems)
+            const OfflineBanner(
+              icon: Icons.help_outline_rounded,
+              message:
+                  'Cached availability is shown for reference only. It is not '
+                  'confirmed for this schedule.',
+            ),
+          ],
+          if (report != null && report!.problems.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final problem in report!.problems)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
@@ -2361,9 +3092,9 @@ class _AvailabilityCard extends StatelessWidget {
                 ),
               ),
           ],
-          if (report.pricing != null) ...[
+          if (report?.pricing != null) ...[
             const SizedBox(height: 10),
-            _PricingQuoteView(quote: report.pricing!),
+            _PricingQuoteView(quote: report!.pricing!),
           ],
         ],
       ),

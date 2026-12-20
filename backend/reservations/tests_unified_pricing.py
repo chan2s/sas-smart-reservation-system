@@ -195,6 +195,142 @@ class UnifiedRentalPricingTests(TestCase):
             1,
         )
 
+    def test_extended_hours_fee_uses_end_time_and_rounds_up(self):
+        target_date = date(2026, 11, 12)
+        for end, expected_hours, expected_amount in (
+            (time(17), 0, Decimal("0.00")),
+            (time(18), 1, Decimal("650.00")),
+            (time(19), 2, Decimal("1300.00")),
+            (time(21), 4, Decimal("2600.00")),
+            (time(17, 30), 1, Decimal("650.00")),
+        ):
+            with self.subTest(end=end):
+                quote = self.quote(
+                    Reservation.RequesterType.EXTERNAL, target_date, time(8), end
+                )
+                lines = [
+                    line for line in quote["fees"]
+                    if line["fee_type"] == ReservationFee.FeeType.EXTENDED_HOURS
+                ]
+                self.assertEqual(len(lines), int(expected_hours > 0))
+                if lines:
+                    self.assertEqual(lines[0]["quantity"], Decimal(expected_hours))
+                    self.assertEqual(lines[0]["subtotal"], expected_amount)
+
+        partial_booking = self.quote(
+            Reservation.RequesterType.EXTERNAL,
+            target_date,
+            time(16),
+            time(17, 30),
+        )
+        partial_line = next(
+            line for line in partial_booking["fees"]
+            if line["fee_type"] == ReservationFee.FeeType.EXTENDED_HOURS
+        )
+        self.assertEqual(partial_line["quantity"], Decimal("1"))
+        self.assertEqual(partial_line["subtotal"], Decimal("650.00"))
+
+    def test_extended_hours_uses_end_datetime_across_midnight(self):
+        quote = self.quote(
+            Reservation.RequesterType.EXTERNAL,
+            date(2026, 11, 12),
+            time(22),
+            time(1),
+        )
+        line = next(
+            line for line in quote["fees"]
+            if line["fee_type"] == ReservationFee.FeeType.EXTENDED_HOURS
+        )
+        self.assertEqual(line["quantity"], Decimal("8"))
+        self.assertEqual(line["subtotal"], Decimal("5200.00"))
+
+    def test_extended_hours_fee_applies_to_dorm_cafeteria_once_per_reservation(self):
+        cafeteria = Facility.objects.create(
+            name="Dorm Cafeteria", facility_type=Facility.FacilityType.CAFETERIA
+        )
+        quote = quote_fees(
+            Reservation.RequesterType.EXTERNAL,
+            facility=cafeteria,
+            items=[
+                {"equipment": self.items["LED Wall"], "quantity": 1},
+                {"equipment": self.items["Sound System"], "quantity": 2},
+                {"equipment": self.items["Plastic Chairs"], "quantity": 300},
+            ],
+            start_time=time(14),
+            end_time=time(19),
+            target_date=date(2026, 11, 12),
+        )
+        lines = [
+            line for line in quote["fees"]
+            if line["fee_type"] == ReservationFee.FeeType.EXTENDED_HOURS
+        ]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]["quantity"], Decimal("2"))
+        self.assertEqual(lines[0]["subtotal"], Decimal("1300.00"))
+
+    def test_extended_hours_fee_is_excluded_for_internal_and_other_facilities(self):
+        target_date = date(2026, 11, 12)
+        internal = self.quote(
+            Reservation.RequesterType.CAMPUS, target_date, time(8), time(19)
+        )
+        other_facility = Facility.objects.create(
+            name="Audio-Visual Room", facility_type=Facility.FacilityType.AVR
+        )
+        other = quote_fees(
+            Reservation.RequesterType.EXTERNAL,
+            facility=other_facility,
+            start_time=time(8),
+            end_time=time(19),
+            target_date=target_date,
+        )
+        self.assertFalse(any(
+            line["fee_type"] == ReservationFee.FeeType.EXTENDED_HOURS
+            for line in internal["fees"]
+        ))
+        self.assertFalse(any(
+            line["fee_type"] == ReservationFee.FeeType.EXTENDED_HOURS
+            for line in other["fees"]
+        ))
+        self.assertEqual(internal["total"], Decimal("0.00"))
+
+    def test_rescheduling_snapshot_adds_and_removes_extended_hours_fee(self):
+        reservation = Reservation.objects.create(
+            event_name="External event",
+            facility=self.facility,
+            date=date(2026, 11, 12),
+            start_time=time(8),
+            end_time=time(17),
+            requester_type=Reservation.RequesterType.EXTERNAL,
+        )
+        snapshot_reservation_fees(reservation)
+        self.assertFalse(
+            reservation.fees.filter(
+                fee_type=ReservationFee.FeeType.EXTENDED_HOURS
+            ).exists()
+        )
+
+        reservation.end_time = time(19)
+        reservation.save(update_fields=["end_time"])
+        snapshot_reservation_fees(reservation)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.estimated_total, Decimal("6800.00"))
+        self.assertEqual(
+            reservation.fees.get(
+                fee_type=ReservationFee.FeeType.EXTENDED_HOURS
+            ).subtotal,
+            Decimal("1300.00"),
+        )
+
+        reservation.end_time = time(17)
+        reservation.save(update_fields=["end_time"])
+        snapshot_reservation_fees(reservation)
+        reservation.refresh_from_db()
+        self.assertFalse(
+            reservation.fees.filter(
+                fee_type=ReservationFee.FeeType.EXTENDED_HOURS
+            ).exists()
+        )
+
     def test_external_weekday_459pm_end_no_operator_fee(self):
         """Weekday ending at 4:59 PM should NOT trigger operator fees."""
         quote = self.quote(
@@ -294,5 +430,5 @@ class UnifiedRentalPricingTests(TestCase):
             end_time=time(18),
             target_date=date(2026, 11, 14),
         )
-        self.assertEqual(quote["total"], Decimal("5500.00"))
+        self.assertEqual(quote["total"], Decimal("6150.00"))
         self.assertFalse(any(line["fee_type"] == PricingRule.FeeType.OVERTIME for line in quote["fees"]))

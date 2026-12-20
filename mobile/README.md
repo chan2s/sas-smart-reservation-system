@@ -57,6 +57,23 @@ firewall, and Django `ALLOWED_HOSTS` setup.
 - **Drafts are never confirmations.** They are labelled "NOT SUBMITTED" until
   Django accepts them; offline data never fabricates approval, payment,
   availability or a booked slot.
+- **Equipment allocation follows Django.** The reservation form reads
+  facility-scoped assignments and schedule-specific availability, including
+  allocation type, equipment status and maintenance. Fixed facility equipment
+  stays tied to its assigned facility; the client does not calculate overlap
+  availability or treat it as shared stock.
+- **Smart recommendations are calculated by Django.** The form sends the event
+  type, facility, schedule and expected participants to
+  `/availability/resources/` (or the public recommendation endpoint). Chair
+  quantity follows the facility's configured rule (`FIXED`, `PER_PARTICIPANT`,
+  `PER_GROUP`, `THRESHOLD`); the app only displays and applies the result. The
+  panel shows the recommended quantity, the selected quantity, the server's
+  reason and whether the selection meets the recommendation. Editing a
+  quantity by hand stops automatic changes for that item.
+- **Availability is re-verified live.** Selecting a facility, changing the
+  date or times, or changing a quantity triggers a debounced (350 ms) check
+  against `/availability/check/`; stale responses are discarded. Cached values
+  are labelled unverified, and submission always re-checks availability.
 - **Account isolation**: account-specific caches and drafts are keyed by user
   ID and cleared on logout / session expiry. Shared facility and equipment
   reference data is kept.
@@ -77,8 +94,10 @@ table:
 dart run build_runner build
 ```
 
-The database file is `gso_reserve.sqlite` in the application documents
-directory and is migrated automatically (current schema version: 2).
+The database file remains `gso_reserve.sqlite` in the application documents
+directory so existing installs keep cached records and pending drafts (current
+schema version: 2). Facility resource responses are JSON snapshots, so new API
+fields sync into the existing cache without a table migration.
 
 ## Tests and checks
 
