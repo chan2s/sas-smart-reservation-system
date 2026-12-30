@@ -157,12 +157,6 @@ class ReminderTestCase(TestCase):
         self.assertFalse(Notification.objects.exists())
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_no_show_reservation_does_not_get_reminder(self):
-        reservation = self.make_reservation(status=Reservation.Status.NO_SHOW)
-        reminders.send_due_reminders(now=self.now_before_event(reservation))
-        self.assertFalse(Notification.objects.exists())
-        self.assertEqual(len(mail.outbox), 0)
-
     def test_cancelled_between_scan_and_send_is_skipped(self):
         """A status change after the sweep scanned the row still suppresses it."""
         reservation = self.make_reservation()

@@ -26,7 +26,7 @@ Successfully implemented and debugged the **Organization Reservation History & P
 Retrieves and aggregates:
 - Organization summary statistics (5 categories)
 - Pending reservations (PENDING + APPROVED statuses)
-- Recent reservation history (COMPLETED, REJECTED, CANCELLED, EXPIRED, NO_SHOW)
+- Recent reservation history (COMPLETED, REJECTED, CANCELLED, EXPIRED)
 
 **Key Features:**
 - `.select_related("facility")` for efficient DB queries
@@ -182,7 +182,7 @@ recent = reservations.exclude(
 | Category | Statuses |
 |----------|----------|
 | Pending | PENDING, APPROVED |
-| Recent (Historical) | COMPLETED, REJECTED, CANCELLED, EXPIRED, NO_SHOW |
+| Recent (Historical) | COMPLETED, REJECTED, CANCELLED, EXPIRED |
 
 ---
 

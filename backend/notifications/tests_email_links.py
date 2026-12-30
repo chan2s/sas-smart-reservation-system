@@ -57,9 +57,8 @@ class EmailLinkTests(TestCase):
     def senders(self, reservation):
         """Every reservation email that carries the "View your reservation" link.
 
-        The no-show plain-text template has never included the link (only its
-        HTML alternative does), so ``text_link`` records which parts of the
-        message are expected to carry it. This test changes no wording.
+        ``text_link`` records which parts of the message are expected to carry
+        the link. This test changes no wording.
         """
         return [
             (
@@ -81,13 +80,6 @@ class EmailLinkTests(TestCase):
                 "reminder",
                 True,
                 lambda: email_service.send_reservation_reminder(reservation),
-            ),
-            (
-                "no-show",
-                False,
-                lambda: email_service.send_reservation_no_show_notice(
-                    reservation, None
-                ),
             ),
         ]
 

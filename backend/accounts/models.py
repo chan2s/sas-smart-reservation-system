@@ -588,7 +588,6 @@ class AuditLog(models.Model):
         RESERVATION_APPROVED = "RESERVATION_APPROVED", "Reservation approved"
         RESERVATION_REJECTED = "RESERVATION_REJECTED", "Reservation rejected"
         RESERVATION_CANCELLED = "RESERVATION_CANCELLED", "Reservation cancelled"
-        RESERVATION_NO_SHOW = "RESERVATION_NO_SHOW", "Reservation marked no-show"
         RESERVATION_STATUS = "RESERVATION_STATUS", "Reservation status changed"
         # Approval-letter workflow (designation-granted signatory only).
         APPROVAL_LETTER_CREATED = "APPROVAL_LETTER_CREATED", "Approval letter created"

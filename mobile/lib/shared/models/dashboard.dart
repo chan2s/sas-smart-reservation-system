@@ -82,7 +82,6 @@ class DashboardSummary {
     required this.recent,
     required this.equipmentAttention,
     required this.cancellationRate,
-    required this.noShowRate,
     required this.campusReservations,
     required this.externalReservations,
   });
@@ -99,7 +98,6 @@ class DashboardSummary {
   final List<DashboardReservationRow> recent;
   final List<EquipmentAttentionRow> equipmentAttention;
   final double cancellationRate;
-  final double noShowRate;
   final int campusReservations;
   final int externalReservations;
 
@@ -122,7 +120,6 @@ class DashboardSummary {
         json['equipment_attention'],
       ).map((item) => EquipmentAttentionRow.fromJson(jsonMap(item))).toList(),
       cancellationRate: jsonDouble(json['cancellation_rate']),
-      noShowRate: jsonDouble(json['no_show_rate']),
       campusReservations: jsonInt(json['campus_reservations']),
       externalReservations: jsonInt(json['external_reservations']),
     );
@@ -194,13 +191,11 @@ class Utilization {
 class Insights {
   const Insights({
     required this.cancellationRate,
-    required this.noShowRate,
     required this.mostRequestedFacilities,
     required this.mostRequestedEquipment,
   });
 
   final double cancellationRate;
-  final double noShowRate;
   final List<({String name, int count})> mostRequestedFacilities;
   final List<({String name, int quantity})> mostRequestedEquipment;
 
@@ -208,7 +203,6 @@ class Insights {
     final most = jsonMap(json['most_requested']);
     return Insights(
       cancellationRate: jsonDouble(json['cancellation_rate']),
-      noShowRate: jsonDouble(json['no_show_rate']),
       mostRequestedFacilities: jsonList(most['facilities'])
           .map(
             (item) => (

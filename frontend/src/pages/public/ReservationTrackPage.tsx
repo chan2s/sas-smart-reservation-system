@@ -409,10 +409,10 @@ function TrackingResult({
   editing: boolean
   onRequestReschedule: () => void
 }) {
-  const terminal = ['REJECTED', 'CANCELLED', 'EXPIRED', 'NO_SHOW', 'COMPLETED'].includes(
+  const terminal = ['REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED'].includes(
     reservation.status,
   )
-  const rejected = ['REJECTED', 'CANCELLED', 'EXPIRED', 'NO_SHOW'].includes(reservation.status)
+  const rejected = ['REJECTED', 'CANCELLED', 'EXPIRED'].includes(reservation.status)
   const stages = [
     { label: 'Submitted', complete: true },
     { label: 'Under review', complete: reservation.status !== 'PENDING' },
@@ -425,7 +425,6 @@ function TrackingResult({
         'REJECTED',
         'CANCELLED',
         'EXPIRED',
-        'NO_SHOW',
       ].includes(reservation.status),
     },
   ]

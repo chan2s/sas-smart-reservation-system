@@ -60,7 +60,6 @@ import { Header } from './Header'
 function notification(overrides: Partial<Notification> = {}): Notification {
   return {
     id: 11,
-    source: 'notification',
     type: 'RESERVATION',
     type_label: 'Reservation',
     title: 'Reservation submitted',
@@ -80,29 +79,17 @@ function openBell() {
 beforeEach(() => {
   state.isStaff = true
   state.role = 'ADMIN'
-  state.unread = 2
+  state.unread = 1
   state.loading = false
   state.error = false
   state.markRead = vi.fn()
   state.markAll = vi.fn()
   state.notifications = {
-    count: 2,
+    count: 1,
     next: null,
     previous: null,
     results: [
       notification(),
-      notification({
-        id: 19,
-        source: 'possible_no_show',
-        title: 'Possible no-show: GSU-2026-00019',
-        message: 'Leadership Summit at Alert Hall; requester: Maria Santos; Started 18 minutes ago. No check-in recorded.',
-        type_label: 'Possible no-show — action required',
-        stage: 'NO_SHOW_RISK',
-        stage_label: 'Possible no-show — action required',
-        reference: 'GSU-2026-00019',
-        read: true,
-        link: '/reservations/19',
-      }),
     ],
   }
 })
@@ -128,16 +115,11 @@ describe('Header notification center', () => {
 
   it('shows the persisted unread count and opens the complete notification feed directly', () => {
     render(<Header />)
-    expect(screen.getByText('2')).toBeTruthy()
+    expect(screen.getByText('1')).toBeTruthy()
     openBell()
     expect(screen.getByText('Notifications')).toBeTruthy()
     expect(screen.getByText('Reservation submitted')).toBeTruthy()
-    expect(screen.getByText('Possible no-show: GSU-2026-00019')).toBeTruthy()
     expect(screen.getByText('Unread')).toBeTruthy()
-    expect(screen.getByText('Read')).toBeTruthy()
-    const unreadRow = screen.getByText('Reservation submitted').closest('li')!
-    const readRow = screen.getByText('Possible no-show: GSU-2026-00019').closest('li')!
-    expect(unreadRow.compareDocumentPosition(readRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('links a notification to its reservation and marks it read when opened', () => {

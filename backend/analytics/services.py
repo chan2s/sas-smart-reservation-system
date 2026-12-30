@@ -189,7 +189,6 @@ def summary(user=None) -> dict:
         ).count(),
         "facility_utilization": round(utilization.get("overall", 0), 1),
         "cancellation_rate": cancellation_rate(),
-        "no_show_rate": no_show_rate(),
         # The backend's local date (Asia/Manila) used for the lists below, so
         # the UI can display the same "today" the server filtered by.
         "today_date": today.isoformat(),
@@ -358,28 +357,6 @@ def cancellation_rate() -> float:
     return round((cancelled / total) * 100, 1)
 
 
-def no_show_rate() -> float:
-    """Share of decided reservations that were no-shows.
-
-    Counts both explicitly recorded NO_SHOW reservations (an administrator
-    confirmed the absence) and approved/active reservations past their date
-    that were never checked in (not yet reviewed by staff).
-    """
-    today = timezone.localdate()
-    no_shows = Reservation.objects.filter(
-        models.Q(status=Reservation.Status.NO_SHOW)
-        | models.Q(
-            date__lt=today,
-            status__in=[Reservation.Status.APPROVED, Reservation.Status.ACTIVE],
-            checked_in_at__isnull=True,
-        )
-    ).count()
-    denominator = Reservation.objects.exclude(status=Reservation.Status.PENDING).count()
-    if not denominator:
-        return 0.0
-    return round((no_shows / denominator) * 100, 1)
-
-
 def peak_periods() -> list:
     """Hour buckets ranked by how often reservations start."""
     rows = (
@@ -440,14 +417,6 @@ REPORTS = [
         "slug": "organizations",
         "title": "Organization Report",
         "description": "Reservation activity grouped by requesting organization.",
-    },
-    {
-        "slug": "no-show",
-        "title": "No-Show Report",
-        "description": (
-            "Reservations marked as no-show by an administrator, plus approved "
-            "reservations past their event that were never checked in."
-        ),
     },
 ]
 
@@ -544,56 +513,6 @@ def _report_rows(slug: str, start=None, end=None):
         rows = [
             [name, entry["count"], entry["participants"], ", ".join(sorted(entry["facilities"]))]
             for name, entry in sorted(orgs.items(), key=lambda kv: -kv[1]["count"])
-        ]
-        return headers, rows
-
-    if slug == "no-show":
-        today = timezone.localdate()
-        qs = _in_range(
-            Reservation.objects.filter(
-                models.Q(status=Reservation.Status.NO_SHOW)
-                | models.Q(
-                    date__lt=today,
-                    status__in=[
-                        Reservation.Status.APPROVED,
-                        Reservation.Status.ACTIVE,
-                    ],
-                    checked_in_at__isnull=True,
-                )
-            ).select_related("facility", "requester", "no_show_marked_by"),
-            start,
-            end,
-        ).order_by("-date", "-start_time")
-        headers = [
-            "Reservation ID",
-            "Event",
-            "Requester",
-            "Facility",
-            "Date",
-            "Start",
-            "End",
-            "Status",
-            "No-show recorded at",
-            "Recorded by",
-        ]
-        rows = [
-            [
-                r.reservation_id,
-                r.event_name,
-                r.requester_display_name,
-                r.facility.name,
-                r.date.isoformat(),
-                r.start_time.strftime("%H:%M"),
-                r.end_time.strftime("%H:%M"),
-                r.get_status_display(),
-                (
-                    timezone.localtime(r.no_show_marked_at).isoformat()
-                    if r.no_show_marked_at
-                    else ""
-                ),
-                r.no_show_marked_by.display_name if r.no_show_marked_by else "",
-            ]
-            for r in qs
         ]
         return headers, rows
 

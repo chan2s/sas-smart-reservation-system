@@ -1,0 +1,6 @@
+2026/12/20-17:18:41.297 22a0 Creating DB C:\Users\Cristian\SAS Smart Facility and Resource Reservation System\frontend\chrome-landing-profile\Default\IndexedDB\http_127.0.0.1_5173.indexeddb.leveldb since it was missing.
+2026/12/20-17:18:41.684 22a0 Delete type=3 #1
+2026/12/20-20:05:36.511 1ccc Level-0 table #5: started
+2026/12/20-20:05:37.655 1ccc Level-0 table #5: 3695 bytes OK
+2026/12/20-20:05:37.668 1ccc Delete type=0 #3
+2026/12/20-20:05:37.677 5428 Manual compaction at level-0 from (begin) .. (end); will stop at (end)

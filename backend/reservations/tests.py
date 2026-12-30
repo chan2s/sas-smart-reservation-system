@@ -1711,17 +1711,6 @@ class RequesterCancellationTests(TestCase):
         self.assertEqual(reservation.status, Reservation.Status.APPROVED)
         self.assertEqual(self._cancel_events(reservation).count(), 0)
 
-    def test_no_show_reservation_cannot_be_cancelled(self):
-        reservation = self._make_reservation(status=Reservation.Status.NO_SHOW)
-        self.client.force_authenticate(self.admin)
-        response = self.client.post(
-            f"/api/reservations/{reservation.id}/cancel/", format="json"
-        )
-        self.assertEqual(response.status_code, 400, response.content)
-        reservation.refresh_from_db()
-        self.assertEqual(reservation.status, Reservation.Status.NO_SHOW)
-        self.assertEqual(self._cancel_events(reservation).count(), 0)
-
 
 class CancellationEligibilityApiTests(TestCase):
     """The detail API reports backend-computed cancellation eligibility.
@@ -1833,15 +1822,6 @@ class CancellationEligibilityApiTests(TestCase):
         data = self._get_detail(reservation, self.staff)
         self.assertFalse(data["can_cancel"])
         self.assertIn("already ended", data["cancellation_reason"])
-
-    def test_no_show_reports_not_cancellable(self):
-        reservation = self._create(status=Reservation.Status.NO_SHOW)
-        data = self._get_detail(reservation, self.staff)
-        self.assertFalse(data["can_cancel"])
-        self.assertEqual(
-            data["cancellation_reason"],
-            "This reservation can no longer be cancelled.",
-        )
 
 
 class RequesterTypeApiTests(TestCase):

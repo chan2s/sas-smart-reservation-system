@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react'
+﻿import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Building2,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
   Package,
   Plus,
@@ -17,14 +15,12 @@ import { format } from 'date-fns'
 import {
   useDashboardSummary,
   useFacilities,
-  useNoShowAlerts,
   useUtilization,
 } from '@/hooks/queries'
-import { StageBadge, alertDateTime } from '@/components/notifications/NoShowAlerts'
 import { useAuth } from '@/hooks/useAuth'
 import { PageHeader, Skeleton } from '@/components/ui/Misc'
 import { Card, CardHeader } from '@/components/ui/Card'
-import { StatusBadge, Badge } from '@/components/ui/Badge'
+import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import {
   ResponsiveTable,
@@ -33,21 +29,16 @@ import {
 import { Backdrop } from '@/components/decor/Backdrop'
 import { cn, formatTime } from '@/lib/utils'
 import type {
-  AwaitingNoShowReview,
   DashboardReservationRow,
   Facility,
-  NoShowAlert,
 } from '@/lib/types'
 
-// Compact caps — the dashboard surfaces only the most relevant rows and links
+// Compact caps â€” the dashboard surfaces only the most relevant rows and links
 // out to the full lists.
 const MAX_MY_RESERVATIONS = 3
 const MAX_FACILITIES = 5
 const MAX_UPCOMING = 5
 const MAX_UTILIZATION_BARS = 5
-
-// One page of the combined no-show review list (both categories together).
-const NO_SHOW_PAGE_SIZE = 3
 
 const upcomingColumns: ResponsiveTableColumn[] = [
   { key: 'facility', label: 'Facility' },
@@ -70,12 +61,12 @@ export function DashboardPage() {
   const { data: facilities } = useFacilities()
   const { data: utilization, isError: utilizationError } = useUtilization(30)
 
-  // All dashboard rows come from the backend summary — computed with the
+  // All dashboard rows come from the backend summary â€” computed with the
   // backend's Asia/Manila clock and scoped server-side to the signed-in
   // user's role. The frontend applies no filtering of its own.
   //
   // "My Reservations" consolidates the old today/pending cards into one list:
-  // today's schedule, requests awaiting review, and what's coming up —
+  // today's schedule, requests awaiting review, and what's coming up â€”
   // deduped, soonest first.
   const myReservations = useMemo(() => {
     if (!summary) return []
@@ -107,10 +98,7 @@ export function DashboardPage() {
         }
       />
 
-      {/* Persistent administrator alert section, immediately below the heading. */}
-      {isStaff && <PossibleNoShowSection />}
-
-      {/* Error state — never fake numbers when the API fails. */}
+      {/* Error state â€” never fake numbers when the API fails. */}
       {summaryError && (
         <Card className="mt-8 border-status-rejected/40">
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -126,8 +114,8 @@ export function DashboardPage() {
                 </p>
                 <p className="mt-0.5 text-sm text-body">
                   {summary
-                    ? 'Showing the statistics saved from your last connection — they may be outdated. Retry when GSU RESERVE is reachable.'
-                    : "The server didn't return the latest numbers. Nothing shown below is a placeholder — retry to load real data."}
+                    ? 'Showing the statistics saved from your last connection â€” they may be outdated. Retry when GSU RESERVE is reachable.'
+                    : "The server didn't return the latest numbers. Nothing shown below is a placeholder â€” retry to load real data."}
                 </p>
               </div>
             </div>
@@ -143,7 +131,7 @@ export function DashboardPage() {
         </Card>
       )}
 
-      {/* Statistics — one column on phones so labels never crush; 2×2 on
+      {/* Statistics â€” one column on phones so labels never crush; 2Ã—2 on
           tablets, 4-up on desktop */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -202,8 +190,8 @@ export function DashboardPage() {
               </h3>
               <p className="mt-1 max-w-xs text-[13px] text-body">
                 {isStaff
-                  ? "Today's calendar is clear — new requests awaiting your approval will appear here."
-                  : 'Reservations you book — and requests awaiting review — will appear here.'}
+                  ? "Today's calendar is clear â€” new requests awaiting your approval will appear here."
+                  : 'Reservations you book â€” and requests awaiting review â€” will appear here.'}
               </p>
               {!isViewOnly && (
                 <Button size="sm" className="mt-4" onClick={() => navigate('/reservations/new')}>
@@ -249,7 +237,7 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* Bottom row: upcoming reservations (+ utilization for staff — the
+      {/* Bottom row: upcoming reservations (+ utilization for staff â€” the
           analytics endpoint is GSU-staff-only, so requesters get the full
           width for the table instead of a permanently empty panel) */}
       <div className="mt-5 grid gap-5 lg:grid-cols-5 [&>*]:min-w-0">
@@ -295,7 +283,7 @@ export function DashboardPage() {
                   {format(new Date(row.date), 'MMM d')}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums text-body">
-                  {formatTime(row.start_time)} – {formatTime(row.end_time)}
+                  {formatTime(row.start_time)} â€“ {formatTime(row.end_time)}
                 </td>
                 <td className="px-4 py-3 text-right last:pr-5">
                   <StatusBadge status={row.status} />
@@ -317,8 +305,8 @@ export function DashboardPage() {
                   {row.event_name}
                 </Link>
                 <p className="mt-0.5 text-xs tabular-nums text-muted">
-                  {format(new Date(row.date), 'MMM d, yyyy')} ·{' '}
-                  {formatTime(row.start_time)} – {formatTime(row.end_time)}
+                  {format(new Date(row.date), 'MMM d, yyyy')} Â·{' '}
+                  {formatTime(row.start_time)} â€“ {formatTime(row.end_time)}
                 </p>
               </div>
             )}
@@ -337,7 +325,7 @@ export function DashboardPage() {
           <Card className="flex flex-col lg:col-span-2">
             <CardHeader
               title="Facility Utilization"
-              description="Share of operating hours booked — last 30 days"
+              description="Share of operating hours booked â€” last 30 days"
             />
             {utilizationError ? (
               <p className="mt-4 flex flex-1 items-center justify-center text-center text-sm text-muted">
@@ -397,367 +385,6 @@ export function DashboardPage() {
 
 // ---------------------------------------------------------------------------
 
-/**
- * Live no-show review for administrators, split into two clearly separate
- * groups:
- *
- * 1. Possible No-Shows — reservations inside the existing detection window.
- * 2. Awaiting No-Show Review — overdue reservations whose scheduled end time
- *    has passed without a check-in, completed state, cancellation, or explicit
- *    NO_SHOW decision.
- *
- * The backend owns both policies and computes every label. This section only
- * renders the response and links to the reservation detail page, where the
- * existing administrator action marks a reservation as No-Show. Nothing here
- * changes a status automatically.
- */
-type NoShowEntry =
-  | { kind: 'alert'; key: string; scheduled: number; alert: NoShowAlert }
-  | { kind: 'review'; key: string; scheduled: number; review: AwaitingNoShowReview }
-
-/**
- * Merge both review sources into one stable, most-overdue-first sequence.
- *
- * The API already keeps the groups separate and never returns the same
- * reservation twice; deduplicating by reservation id here makes that guarantee
- * hold for the combined list too (an active alert wins over a review row).
- */
-function buildNoShowEntries(
-  alerts: NoShowAlert[],
-  review: AwaitingNoShowReview[],
-): NoShowEntry[] {
-  const seen = new Set<number>()
-  const entries: NoShowEntry[] = []
-
-  for (const alert of alerts) {
-    if (seen.has(alert.reservation)) continue
-    seen.add(alert.reservation)
-    entries.push({
-      kind: 'alert',
-      key: `alert-${alert.id}`,
-      scheduled: Date.parse(`${alert.date}T${alert.start_time}`),
-      alert,
-    })
-  }
-
-  for (const item of review) {
-    if (seen.has(item.reservation)) continue
-    seen.add(item.reservation)
-    entries.push({
-      kind: 'review',
-      key: `review-${item.reservation}`,
-      scheduled: Date.parse(`${item.date}T${item.start_time}`),
-      review: item,
-    })
-  }
-
-  // Earliest scheduled slot first: the most overdue reservation leads. The key
-  // tie-break keeps the order deterministic (and therefore page-stable).
-  return entries.sort(
-    (a, b) => a.scheduled - b.scheduled || a.key.localeCompare(b.key),
-  )
-}
-
-function PossibleNoShowSection() {
-  const { data, isLoading, isError, refetch, isFetching } = useNoShowAlerts(true)
-  const alerts = data?.results ?? []
-  const unread = data?.unread ?? 0
-  const review = data?.awaiting_review ?? []
-  const [page, setPage] = useState(1)
-
-  const entries = useMemo(
-    () => buildNoShowEntries(data?.results ?? [], data?.awaiting_review ?? []),
-    [data],
-  )
-  const pageCount = Math.max(1, Math.ceil(entries.length / NO_SHOW_PAGE_SIZE))
-  // A refresh can shrink the list; never strand the administrator on a page
-  // that no longer exists.
-  const currentPage = Math.min(page, pageCount)
-  const pageStart = (currentPage - 1) * NO_SHOW_PAGE_SIZE
-  const pageEntries = entries.slice(pageStart, pageStart + NO_SHOW_PAGE_SIZE)
-  const pageAlerts = pageEntries.flatMap((entry) =>
-    entry.kind === 'alert' ? [entry.alert] : [],
-  )
-  const pageReview = pageEntries.flatMap((entry) =>
-    entry.kind === 'review' ? [entry.review] : [],
-  )
-
-  return (
-    <Card className="mt-4">
-      <CardHeader
-        title="Possible No-Show Alerts"
-        description={
-          isLoading
-            ? 'Checking approved reservations with no recorded check-in…'
-            : `${alerts.length} possible no-show${alerts.length === 1 ? '' : 's'}${
-                unread > 0 ? ` · ${unread} unread` : ''
-              } · ${review.length} awaiting review`
-        }
-      />
-
-      {isError ? (
-        <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-status-rejected/30 bg-status-rejected-bg/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-status-rejected" aria-hidden />
-            <div>
-              <p className="text-[13px] font-semibold text-ink">
-                Couldn't load possible no-show alerts
-              </p>
-              <p className="mt-0.5 text-[12.5px] text-body">
-                The request failed, so no alerts are shown — nothing here is mocked.
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refetch()}
-            loading={isFetching}
-            icon={<RefreshCw className="size-3.5" />}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : isLoading ? (
-        <div className="mt-4 space-y-3" aria-busy="true" aria-label="Loading no-show alerts">
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-        </div>
-      ) : (
-        <div className="mt-4 space-y-6">
-          <section aria-labelledby="possible-no-shows-heading">
-            <GroupHeader
-              id="possible-no-shows-heading"
-              title="Possible No-Shows"
-              count={alerts.length}
-              hint="Identified by the existing no-show detection logic"
-            />
-            {alerts.length === 0 ? (
-              <GroupEmpty>
-                No possible no-shows detected right now — approved reservations with no
-                recorded check-in will appear here.
-              </GroupEmpty>
-            ) : pageAlerts.length === 0 ? (
-              <GroupOffPage />
-            ) : (
-              <ul className="mt-1 divide-y divide-line">
-                {pageAlerts.map((alert) => (
-                  <li
-                    key={alert.id}
-                    className={cn(
-                      'flex flex-col gap-2 px-1 py-3 sm:flex-row sm:items-center sm:justify-between',
-                      !alert.acknowledged && 'bg-brand-soft/20',
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          to={alert.link}
-                          className="text-sm font-semibold text-ink hover:text-brand"
-                        >
-                          {alert.reference}
-                        </Link>
-                        <StageBadge stage={alert.stage} label={alert.stage_label} />
-                        <span className="text-[11px] font-medium text-muted">
-                          {alert.no_check_in_label}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[13px] text-body">
-                        {alert.event_name} · {alert.facility} ·{' '}
-                        {alert.requester || 'No requester account'}
-                      </p>
-                      <p className="text-xs tabular-nums text-muted">
-                        {alertDateTime(alert)} · {alert.time_label}
-                      </p>
-                    </div>
-                    <Link
-                      to={alert.link}
-                      className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-ink transition-colors hover:border-brand hover:text-brand sm:self-center"
-                    >
-                      Review reservation
-                      <ArrowRight className="size-3.5" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section aria-labelledby="awaiting-review-heading">
-            <GroupHeader
-              id="awaiting-review-heading"
-              title="Awaiting No-Show Review"
-              count={review.length}
-              hint="Scheduled end time passed · no check-in"
-            />
-            {review.length === 0 ? (
-              <GroupEmpty>
-                No overdue reservations are awaiting a no-show decision.
-              </GroupEmpty>
-            ) : pageReview.length === 0 ? (
-              <GroupOffPage />
-            ) : (
-              <ul className="mt-1 divide-y divide-line">
-                {pageReview.map((reservation) => (
-                  <AwaitingReviewRow key={reservation.reservation} reservation={reservation} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <NoShowPagination
-            page={currentPage}
-            pageCount={pageCount}
-            total={entries.length}
-            onChange={setPage}
-          />
-        </div>
-      )}
-    </Card>
-  )
-}
-
-/**
- * Previous / Next paging for the combined list. Hidden while everything fits on
- * one page, so the section looks exactly as it did before pagination existed.
- */
-function NoShowPagination({
-  page,
-  pageCount,
-  total,
-  onChange,
-}: {
-  page: number
-  pageCount: number
-  total: number
-  onChange: (page: number) => void
-}) {
-  if (pageCount <= 1) return null
-
-  const first = (page - 1) * NO_SHOW_PAGE_SIZE + 1
-  const last = Math.min(page * NO_SHOW_PAGE_SIZE, total)
-
-  return (
-    <nav
-      aria-label="Possible no-show alerts pagination"
-      className="flex flex-col items-center justify-between gap-2 border-t border-line pt-3 sm:flex-row"
-    >
-      <p className="text-[12px] tabular-nums text-muted">
-        Showing {first}–{last} of {total}
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onChange(page - 1)}
-          disabled={page <= 1}
-          icon={<ChevronLeft className="size-3.5" aria-hidden />}
-        >
-          Previous
-        </Button>
-        <p className="text-[12px] font-medium tabular-nums text-body" aria-live="polite">
-          Page {page} of {pageCount}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onChange(page + 1)}
-          disabled={page >= pageCount}
-        >
-          Next
-          <ChevronRight className="size-3.5" aria-hidden />
-        </Button>
-      </div>
-    </nav>
-  )
-}
-
-function GroupHeader({
-  id,
-  title,
-  count,
-  hint,
-}: {
-  id: string
-  title: string
-  count: number
-  hint: string
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <div className="flex items-center gap-2">
-        <h3 id={id} className="text-[13px] font-semibold text-ink">
-          {title}
-        </h3>
-        <Badge tone={count > 0 ? 'amber' : 'neutral'}>{count}</Badge>
-      </div>
-      <p className="text-[11.5px] text-muted">{hint}</p>
-    </div>
-  )
-}
-
-function GroupEmpty({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mt-2 rounded-lg border border-dashed border-line px-4 py-3 text-[13px] text-body">
-      {children}
-    </div>
-  )
-}
-
-/** A category with rows overall, but none of them on the page being viewed. */
-function GroupOffPage() {
-  return (
-    <p className="mt-2 px-1 text-[12px] text-muted">
-      Nothing from this group on this page.
-    </p>
-  )
-}
-
-function AwaitingReviewRow({ reservation }: { reservation: AwaitingNoShowReview }) {
-  return (
-    <li className="flex flex-col gap-2 px-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={reservation.link}
-            className="text-sm font-semibold text-ink hover:text-brand"
-          >
-            {reservation.reference}
-          </Link>
-          <Badge tone="amber">Awaiting no-show review</Badge>
-          <span className="text-[11px] font-medium text-muted">
-            {reservation.no_check_in_label}
-          </span>
-        </div>
-        <p className="mt-0.5 truncate text-[13px] text-body">
-          {reservation.event_name} · {reservation.facility} ·{' '}
-          {reservation.requester || 'No requester account'}
-        </p>
-        <p className="text-xs tabular-nums text-muted">
-          {alertDateTime(reservation)} · {formatTime(reservation.start_time)} –{' '}
-          {formatTime(reservation.end_time)} · {reservation.time_label}
-        </p>
-        {!reservation.can_mark_no_show && (
-          <p className="mt-0.5 text-[11.5px] text-muted">
-            Can be marked as a no-show from the day after the scheduled date.
-          </p>
-        )}
-      </div>
-      <Link
-        to={reservation.link}
-        className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-ink transition-colors hover:border-brand hover:text-brand sm:self-center"
-      >
-        Review &amp; mark no-show
-        <ArrowRight className="size-3.5" aria-hidden />
-      </Link>
-    </li>
-  )
-}
-
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-
 function StatCard({
   icon,
   label,
@@ -788,7 +415,7 @@ function StatCard({
   )
 }
 
-/** Small "View all →" link used in every section header. */
+/** Small "View all ?" link used in every section header. */
 function SectionLink({ to, children }: { to: string; children: React.ReactNode }) {
   return (
     <Link
@@ -864,3 +491,4 @@ function FacilityRow({ facility }: { facility: Facility }) {
     </li>
   )
 }
+

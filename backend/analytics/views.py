@@ -14,7 +14,6 @@ from .services import (
     export_report,
     facility_utilization,
     most_requested,
-    no_show_rate,
     peak_periods,
     report_preview,
     requester_breakdown,
@@ -85,7 +84,6 @@ def analytics_insights(request):
     return Response(
         {
             "cancellation_rate": cancellation_rate(),
-            "no_show_rate": no_show_rate(),
             "peak_periods": peak_periods(),
             "most_requested": most_requested(),
         }

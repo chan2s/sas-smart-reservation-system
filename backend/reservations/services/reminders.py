@@ -23,7 +23,7 @@ only written after the email was successfully handed to the email backend.
 Eligibility rules (all enforced here, never in the frontend):
 
 * Only ``APPROVED`` reservations. Pending, rejected, cancelled, expired,
-  active, completed, and already-no-show reservations never qualify.
+  active and completed reservations never qualify.
 * The event must not have started yet.
 * The reminder becomes due three calendar days before the event date, or
   immediately when the reservation was approved inside that three-day window,

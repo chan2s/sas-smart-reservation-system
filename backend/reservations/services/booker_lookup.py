@@ -223,7 +223,6 @@ def details_for(verification) -> dict:
                 Reservation.Status.REJECTED,
                 Reservation.Status.CANCELLED,
                 Reservation.Status.EXPIRED,
-                Reservation.Status.NO_SHOW,
             ]
         ).values("pk").distinct().count()
         

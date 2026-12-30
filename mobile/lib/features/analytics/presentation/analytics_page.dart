@@ -78,13 +78,6 @@ class AnalyticsPage extends ConsumerWidget {
                             '${(data.cancellationRate * 100).toStringAsFixed(1)}%',
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _Metric(
-                        label: 'No-show',
-                        value: '${(data.noShowRate * 100).toStringAsFixed(1)}%',
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -205,10 +198,6 @@ class AnalyticsPage extends ConsumerWidget {
                         label: 'Cancellation rate',
                         value:
                             '${(data.cancellationRate * 100).toStringAsFixed(1)}%',
-                      ),
-                      InfoRow(
-                        label: 'No-show rate',
-                        value: '${(data.noShowRate * 100).toStringAsFixed(1)}%',
                       ),
                       const Divider(height: 18),
                       const Text(

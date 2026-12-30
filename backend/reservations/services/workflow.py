@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 
-from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
@@ -16,7 +15,6 @@ from notifications.email_service import (
     send_reservation_approved,
     send_reservation_cancelled,
     send_reservation_checkin_reminder,
-    send_reservation_no_show_notice,
     send_reservation_notification,
     send_reservation_rejected,
     send_reservation_reminder,
@@ -705,7 +703,7 @@ def cancellation_eligibility(reservation, user):
     * ``""``                    — cancellable
     * ``"not_permitted"``       — the user is neither the requester nor staff
     * ``"status"``              — terminal status (COMPLETED / CANCELLED /
-      REJECTED / EXPIRED / NO_SHOW can never be cancelled)
+      REJECTED / EXPIRED can never be cancelled)
     * ``"event_ended"``         — the event's scheduled END time has already
       passed (refused for requesters and staff alike)
     * ``"cancellation_window"`` — requester (non-staff) cancelling a
@@ -723,10 +721,8 @@ def cancellation_eligibility(reservation, user):
     if reservation.status in Reservation.TERMINAL_STATUSES:
         return False, "status", "This reservation can no longer be cancelled."
     # An event whose scheduled END time has passed is history: it can no
-    # longer be cancelled by anyone, staff included. From the day after the
-    # event the administrator's Mark as No-Show decision is the only remaining
-    # action, and a past event must never be pulled back into the live
-    # workflow. Keyed off the scheduled end in the project's timezone
+    # longer be cancelled by anyone, staff included. Keyed off the scheduled
+    # end in the project's timezone
     # (``Reservation.has_ended``), never the creation date.
     if reservation.has_ended:
         return (
@@ -758,7 +754,7 @@ def cancel_reservation(reservation, actor, reason=""):
     """Cancel a reservation (by its own requester or by GSU staff).
 
     Enforced via ``cancellation_eligibility``: terminal statuses (COMPLETED,
-    CANCELLED, REJECTED, EXPIRED, NO_SHOW) can never be cancelled, an event
+    CANCELLED, REJECTED, EXPIRED) can never be cancelled, an event
     that has already ended can never be cancelled (staff included), and a
     requester cannot cancel a reservation whose event date is today or
     tomorrow — staff are exempt from that window only.
@@ -842,145 +838,6 @@ def cancel_reservation(reservation, actor, reason=""):
     return reservation
 
 
-def no_show_eligibility(reservation, user=None, now=None):
-    """Evaluate whether a reservation may be marked as a no-show.
-
-    Single source of truth for BOTH the API's ``can_mark_no_show`` field (what
-    the frontend displays) and the ``mark_no_show`` endpoint's enforcement, so
-    the two can never disagree. Returns ``(allowed, code, reason)`` where
-    ``code`` is ``""`` when allowed, or one of ``"not_permitted"``,
-    ``"status"``, ``"checked_in"``, ``"already_marked"``,
-    ``"date_not_passed"``.
-
-    Rules: only GSU staff may perform the action; only an APPROVED reservation
-    that was never checked in is eligible (an ACTIVE/COMPLETED one was
-    attended); and the reservation's CALENDAR DATE must be at least one day in
-    the past, in the project's configured timezone. Eligibility therefore
-    begins at local midnight on the day AFTER the event — deliberately NOT 24
-    hours after the scheduled start time (a reservation dated Oct 19 becomes
-    eligible on Oct 20 regardless of its start time). Cancelled, rejected,
-    expired, completed, and already-marked reservations are never eligible.
-    """
-    if user is not None and not getattr(user, "is_gso_staff", False):
-        return False, "not_permitted", ""
-    if reservation.status == Reservation.Status.NO_SHOW:
-        return (
-            False,
-            "already_marked",
-            "This reservation has already been marked as a no-show.",
-        )
-    if reservation.status != Reservation.Status.APPROVED:
-        return (
-            False,
-            "status",
-            "Only approved reservations can be marked as a no-show.",
-        )
-    if reservation.checked_in_at is not None:
-        return (
-            False,
-            "checked_in",
-            "This reservation was checked in and cannot be marked as a no-show.",
-        )
-    if timezone.localdate(now or timezone.now()) <= reservation.date:
-        return (
-            False,
-            "date_not_passed",
-            (
-                "This reservation can only be marked as a no-show on or "
-                "after the day following the scheduled event date."
-            ),
-        )
-    return True, "", ""
-
-
-def mark_no_show(reservation, actor, now=None):
-    """Explicitly mark a past-date, approved reservation as a no-show.
-
-    Administrator-only and never automatic: the caller must confirm the
-    action. The status re-check, write, timeline entry, and audit record run in
-    one transaction under a row lock, so a repeated or concurrent request —
-    including a concurrent check-in — produces exactly one transition (the
-    loser gets a clear error), and the original schedule remains available in
-    the event/audit history.
-
-    The requester IS notified with the same reliable email pipeline used for
-    approval, reminders, and booking confirmations. The email is dispatched via
-    ``transaction.on_commit`` so it only runs after the no-show transition has
-    actually committed, and a failure is logged without undoing the status change.
-    """
-    if not getattr(actor, "is_gso_staff", False):
-        raise PermissionDenied(
-            "Only administrators can mark a reservation as a no-show."
-        )
-    now = now or timezone.now()
-
-    with transaction.atomic():
-        locked = Reservation.objects.select_for_update().get(pk=reservation.pk)
-        allowed, code, blocker = no_show_eligibility(locked, actor, now=now)
-        if not allowed:
-            raise ValueError(
-                blocker or "This reservation cannot be marked as a no-show."
-            )
-
-        marked_at = now
-        from_status = locked.status
-        locked.status = Reservation.Status.NO_SHOW
-        locked.no_show_marked_at = marked_at
-        locked.no_show_marked_by = actor
-        locked.save(
-            update_fields=[
-                "status",
-                "no_show_marked_at",
-                "no_show_marked_by",
-                "updated_at",
-            ]
-        )
-        detail = (
-            f"Marked as no-show by {actor.display_name} for "
-            f"{locked.event_name}: the requester did not check in within the "
-            f"permitted period. Scheduled event: {locked.date} "
-            f"{locked.start_time:%H:%M}–{locked.end_time:%H:%M} at "
-            f"{locked.facility.name}."
-        )
-        record_event(
-            locked,
-            ReservationEvent.EventType.NO_SHOW,
-            actor=actor,
-            from_status=from_status,
-            to_status=locked.status,
-            message=detail,
-        )
-        AuditLog.record(
-            actor,
-            AuditLog.Action.RESERVATION_NO_SHOW,
-            object_type="reservation",
-            object_id=locked.reservation_id,
-            object_repr=locked.event_name,
-            detail=detail,
-        )
-        notify_staff(
-            Notification.Type.RESERVATION,
-            "Reservation marked as no-show",
-            "A reservation was marked as a no-show. Sign in to review the record.",
-            _reservation_link(locked),
-            exclude_user=actor,
-            event_key=f"reservation:{locked.pk}:no-show-staff",
-        )
-
-        # Notify the requester once the transition has committed. A delivery
-        # failure is logged and retried later; it never undoes the no-show.
-        transaction.on_commit(
-            lambda: _send_no_show_notice_after_commit(locked, actor)
-        )
-
-    # Keep the caller's in-memory instance in sync with the persisted write.
-    reservation.status = locked.status
-    reservation.no_show_marked_at = locked.no_show_marked_at
-    reservation.no_show_marked_by = locked.no_show_marked_by
-    reservation.updated_at = locked.updated_at
-    return reservation
-
-
 def check_in_reservation(reservation, actor, override=False):
     """Check a reservation in.
 
@@ -1000,10 +857,6 @@ def check_in_reservation(reservation, actor, override=False):
             raise ValueError(
                 "This reservation has expired and can no longer be checked in."
             )
-        if locked.status == Reservation.Status.NO_SHOW:
-            raise ValueError(
-                "This reservation was marked as a no-show and cannot be checked in."
-            )
         if locked.status == Reservation.Status.CANCELLED:
             raise ValueError(
                 "This reservation was cancelled and cannot be checked in."
@@ -1013,10 +866,8 @@ def check_in_reservation(reservation, actor, override=False):
             Reservation.Status.ACTIVE,
         ):
             raise ValueError("Only approved reservations can be checked in.")
-        # One-day no-show rule: from the day AFTER the event date onward, the
-        # reservation is in the administrator no-show window, so check-in is
-        # closed even if it was never used. The API can never bypass this.
-        if timezone.localdate(now) > locked.date:
+        # Check-in closes once the scheduled event has ended.
+        if locked.has_ended:
             raise ValueError(
                 "Check-in is no longer available: the reservation date has passed."
             )
@@ -1128,35 +979,3 @@ def check_out_reservation(reservation, actor, data):
     return reservation
 
 
-def _send_no_show_notice_after_commit(reservation, actor):
-    """Send the no-show notice after the no-show transition has committed.
-
-    This runs via ``transaction.on_commit`` from ``mark_no_show`` so the email
-    is only dispatched when the database write has actually succeeded. A
-    delivery failure is logged and never raises back into the committing
-    transaction.
-    """
-    try:
-        notify(
-            reservation.requester,
-            Notification.Type.RESERVATION,
-            "Reservation marked as no-show",
-            "A reservation was marked as a no-show. Sign in to review the details.",
-            _reservation_link(reservation),
-            event_key=f"reservation:{reservation.pk}:no-show",
-        )
-    except Exception:
-        logger.exception("No-show in-app notification failed for reservation id %s.", reservation.pk)
-    ok, reason = send_reservation_no_show_notice(reservation, actor)
-    if ok:
-        logger.info(
-            "No-show notice email recorded as sent for reservation %s.",
-            reservation.reservation_id,
-        )
-    else:
-        logger.error(
-            "No-show notice email delivery FAILED for reservation %s (reason: %s). "
-            "The no-show transition has already committed.",
-            reservation.reservation_id,
-            reason,
-        )

@@ -31,8 +31,6 @@ import type {
   LoginActivity,
   MaintenanceRecord,
   MyAffiliation,
-  NoShowAlert,
-  NoShowAlertsResponse,
   Notification,
   Organization,
   OrganizationDuplicateGroup,
@@ -1179,19 +1177,6 @@ export const endpoints = {
   markNotificationRead: (id: number) =>
     api.post<Notification>(`/api/notifications/${id}/mark_read/`),
   markAllNotificationsRead: () => api.post<{ count: number }>('/api/notifications/mark_all_read/'),
-
-  /**
-   * Staff-only: active possible-no-show alerts plus overdue reservations
-   * awaiting a no-show review (both refreshed/computed by the backend).
-   */
-  noShowAlerts: () =>
-    api.get<NoShowAlertsResponse>('/api/notifications/no-show-alerts/'),
-  acknowledgeNoShowAlert: (id: number) =>
-    api.post<NoShowAlert>(`/api/notifications/no-show-alerts/${id}/acknowledge/`),
-  acknowledgeAllNoShowAlerts: () =>
-    api.post<{ acknowledged: number; unread: number }>(
-      '/api/notifications/no-show-alerts/acknowledge-all/',
-    ),
 
   pushPublicKey: () => api.get<{ public_key: string }>('/api/push/public-key/'),
   pushSubscriptions: () => api.get<PushDevice[]>('/api/push/subscriptions/'),

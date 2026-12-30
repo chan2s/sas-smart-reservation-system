@@ -593,7 +593,6 @@ export function useReservationAction(id: number | null) {
         | 'cancel'
         | 'check_in'
         | 'check_out'
-        | 'mark-no-show'
         | 'approve-reschedule'
         | 'reject-reschedule'
         | 'request-reschedule-info'
@@ -770,15 +769,11 @@ export function useMarkNotificationRead() {
     Notification,
     {
       previousFeeds: [readonly unknown[], Paginated<Notification> | undefined][]
-      previousCount: { count: number; notifications?: number; alerts?: number } | undefined
+      previousCount: { count: number } | undefined
     }
   >({
     mutationFn: async (notification) => {
-      if (notification.source === 'possible_no_show') {
-        await endpoints.acknowledgeNoShowAlert(notification.id)
-      } else {
-        await endpoints.markNotificationRead(notification.id)
-      }
+      await endpoints.markNotificationRead(notification.id)
     },
     onMutate: async (notification) => {
       await queryClient.cancelQueries({ queryKey: ['notifications'] })
@@ -786,29 +781,22 @@ export function useMarkNotificationRead() {
       const previousFeeds = queryClient.getQueriesData<Paginated<Notification>>({
         queryKey: ['notifications'],
       })
-      const previousCount = queryClient.getQueryData<{
-        count: number
-        notifications?: number
-        alerts?: number
-      }>(['unread-count'])
+      const previousCount = queryClient.getQueryData<{ count: number }>(['unread-count'])
       queryClient.setQueriesData<Paginated<Notification>>(
         { queryKey: ['notifications'] },
         (feed) => feed && ({
           ...feed,
           results: feed.results.map((item) =>
-            item.source === notification.source && item.id === notification.id
+            item.id === notification.id
               ? { ...item, read: true }
               : item,
           ),
         }),
       )
       if (previousCount && !notification.read) {
-        const isAlert = notification.source === 'possible_no_show'
         queryClient.setQueryData(['unread-count'], {
           ...previousCount,
           count: Math.max(0, previousCount.count - 1),
-          notifications: Math.max(0, (previousCount.notifications ?? 0) - (isAlert ? 0 : 1)),
-          alerts: Math.max(0, (previousCount.alerts ?? 0) - (isAlert ? 1 : 0)),
         })
       }
       return { previousFeeds, previousCount }
@@ -824,7 +812,6 @@ export function useMarkNotificationRead() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-      void queryClient.invalidateQueries({ queryKey: ['no-show-alerts'] })
     },
   })
 }
@@ -839,11 +826,7 @@ export function useMarkAllNotificationsRead() {
       const previousFeeds = queryClient.getQueriesData<Paginated<Notification>>({
         queryKey: ['notifications'],
       })
-      const previousCount = queryClient.getQueryData<{
-        count: number
-        notifications?: number
-        alerts?: number
-      }>(['unread-count'])
+      const previousCount = queryClient.getQueryData<{ count: number }>(['unread-count'])
       queryClient.setQueriesData<Paginated<Notification>>(
         { queryKey: ['notifications'] },
         (feed) => feed && ({
@@ -855,8 +838,6 @@ export function useMarkAllNotificationsRead() {
         queryClient.setQueryData(['unread-count'], {
           ...previousCount,
           count: 0,
-          notifications: 0,
-          alerts: 0,
         })
       }
       return { previousFeeds, previousCount }
@@ -872,7 +853,6 @@ export function useMarkAllNotificationsRead() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-      void queryClient.invalidateQueries({ queryKey: ['no-show-alerts'] })
     },
   })
 }
@@ -886,45 +866,6 @@ export function useUnreadCount(enabled = true) {
   })
 }
 
-/**
- * Active possible-no-show alerts (administrator only).
- *
- * The backend refreshes the alert rows before answering, so opening the bell or
- * the dashboard surfaces reservations that are already inside the warning
- * window even when no scheduler has run yet. Polled once a minute while mounted
- * to keep the stage and the count current.
- */
-export function useNoShowAlerts(enabled = true) {
-  return useQuery({
-    queryKey: ['no-show-alerts'],
-    queryFn: () => endpoints.noShowAlerts(),
-    enabled,
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  })
-}
-
-export function useAcknowledgeNoShowAlert() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => endpoints.acknowledgeNoShowAlert(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['no-show-alerts'] })
-      void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-    },
-  })
-}
-
-export function useAcknowledgeAllNoShowAlerts() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => endpoints.acknowledgeAllNoShowAlerts(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['no-show-alerts'] })
-      void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-    },
-  })
-}
 // ---------------------------------------------------------------------------
 // Chatbot
 // ---------------------------------------------------------------------------

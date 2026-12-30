@@ -25,7 +25,7 @@ Enhanced the Returning Booker feature in the External Reservation form to displa
 - `pending`: Count of reservations with status PENDING or APPROVED
 - `approved`: Count of APPROVED status only
 - `completed`: Count of COMPLETED status
-- `rejected`: Count of REJECTED, CANCELLED, EXPIRED, or NO_SHOW statuses
+- `rejected`: Count of REJECTED, CANCELLED, or EXPIRED statuses
 
 **Recent Reservations (up to 5):**
 - `id`, `reservation_id`, `event_name`, `purpose`, `date`, `created_at`, `status`, `facility__facility_name`
@@ -210,7 +210,7 @@ pending_reservations?: Array<{
 - Pending count = PENDING + APPROVED
 - Approved count = APPROVED only
 - Completed count = COMPLETED
-- Rejected count = REJECTED + CANCELLED + EXPIRED + NO_SHOW
+- Rejected count = REJECTED + CANCELLED + EXPIRED
 
 ### 3. ✅ Empty States
 - Organization with no previous reservations:

@@ -41,7 +41,7 @@ Summary statistics displayed with actual reservation statuses:
 - [x] Approved reservations count
 - [x] Completed reservations count
 - [x] Rejected or cancelled reservations count
-- [x] Uses actual GSU RESERVE statuses (PENDING, APPROVED, ACTIVE, COMPLETED, REJECTED, CANCELLED, NO_SHOW, EXPIRED)
+- [x] Uses actual GSU RESERVE statuses (PENDING, APPROVED, ACTIVE, COMPLETED, REJECTED, CANCELLED, EXPIRED)
 - [x] No invented statuses
 
 **Implementation:**
@@ -91,7 +91,7 @@ Separate section titled "Pending Reservations" with proper requirements:
   - [x] Current processing status (`status`)
 - [x] Uses existing reservation statuses to determine pending (PENDING, APPROVED)
 - [x] Correctly distinguishes pending from other states:
-  - [x] NOT classified as pending: COMPLETED, REJECTED, CANCELLED, EXPIRED, NO_SHOW
+  - [x] NOT classified as pending: COMPLETED, REJECTED, CANCELLED, EXPIRED
 - [x] Does NOT modify administrative decisions
 - [x] Does NOT expose other organizations' reservations
 - [x] Clear empty state when no pending reservations

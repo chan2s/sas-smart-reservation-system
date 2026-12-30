@@ -1,0 +1,81 @@
+/* Cinematic landing page — hero entrance, ambient motion, and responsive framing. */
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-line-rise {
+  from {
+    opacity: 0;
+    transform: translateY(112%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-glow-breathe {
+  from {
+    opacity: 0.65;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes landing-orbit-drift {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(0, -14px, 0) rotate(3deg);
+  }
+}
+
+.landing-hero-reveal {
+  animation: landing-rise 900ms var(--ease-out-soft) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+.landing-hero-line > span {
+  display: block;
+  animation: landing-line-rise 950ms var(--ease-out-soft) both;
+  animation-delay: var(--line-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+.landing-hero-glow {
+  animation: landing-glow-breathe 11s ease-in-out infinite alternate;
+}
+
+.landing-orbit {
+  animation: landing-orbit-drift 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@media (max-width: 639px) {
+  .landing-hero {
+    background-position: 78% center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-reveal,
+  .landing-hero-line > span,
+  .landing-hero-glow,
+  .landing-orbit {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -245,7 +245,6 @@ class Reservation {
     required this.canCancel,
     required this.cancellationReason,
     required this.canEdit,
-    required this.canMarkNoShow,
     required this.changesRequested,
     required this.checkInWindowOpen,
     required this.checkInOpenTime,
@@ -301,7 +300,6 @@ class Reservation {
   final bool canCancel;
   final String? cancellationReason;
   final bool canEdit;
-  final bool canMarkNoShow;
   final bool changesRequested;
   final bool checkInWindowOpen;
   final String checkInOpenTime;
@@ -368,7 +366,6 @@ class Reservation {
       canCancel: jsonBool(json['can_cancel']),
       cancellationReason: jsonStringOrNull(json['cancellation_reason']),
       canEdit: jsonBool(json['can_edit']),
-      canMarkNoShow: jsonBool(json['can_mark_no_show']),
       changesRequested: jsonBool(json['changes_requested']),
       checkInWindowOpen: jsonBool(json['check_in_window_open']),
       checkInOpenTime: jsonString(json['check_in_open_time']),
@@ -429,7 +426,6 @@ class Reservation {
     'estimated_total': estimatedTotal,
     'can_cancel': canCancel,
     'can_edit': canEdit,
-    'can_mark_no_show': canMarkNoShow,
     'changes_requested': changesRequested,
     'check_in_window_open': checkInWindowOpen,
     'check_in_open_time': checkInOpenTime,
@@ -454,7 +450,6 @@ class Reservation {
     'REJECTED',
     'CANCELLED',
     'EXPIRED',
-    'NO_SHOW',
   }.contains(status);
 }
 

@@ -304,11 +304,6 @@ class Reservation(models.Model):
         COMPLETED = "COMPLETED", "Completed"
         REJECTED = "REJECTED", "Rejected"
         CANCELLED = "CANCELLED", "Cancelled"
-        # An approved reservation whose event ended without the requester ever
-        # checking in. Set EXPLICITLY by an administrator after the event has
-        # ended (never automatically), and deliberately distinct from REJECTED
-        # (a pre-event staff decision) and CANCELLED (withdrawn by a person).
-        NO_SHOW = "NO_SHOW", "No-show"
         # A pending reservation whose scheduled EVENT START TIME was reached
         # before anyone approved it. Deliberately distinct from REJECTED (an
         # explicit staff decision) and CANCELLED (withdrawn by a person): it
@@ -383,7 +378,6 @@ class Reservation(models.Model):
         Status.REJECTED,
         Status.CANCELLED,
         Status.EXPIRED,
-        Status.NO_SHOW,
     ]
 
     reservation_id = models.CharField(max_length=20, unique=True, editable=False)
@@ -669,22 +663,6 @@ class Reservation(models.Model):
         ),
     )
 
-    # Explicit administrator no-show decision. Nullable so every pre-existing
-    # reservation keeps working; ``SET_NULL`` preserves the reservation even if
-    # the administrator's account is later deleted.
-    no_show_marked_at = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="When an administrator marked this reservation as a no-show.",
-    )
-    no_show_marked_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="reservations_marked_no_show",
-        help_text="Administrator who marked this reservation as a no-show.",
-    )
 
     checkin_code = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     checked_in_at = models.DateTimeField(null=True, blank=True)
@@ -1143,9 +1121,6 @@ class ReservationEvent(models.Model):
         CANCELLED = "CANCELLED", "Cancelled"
         CHECKED_IN = "CHECKED_IN", "Checked in"
         CHECKED_OUT = "CHECKED_OUT", "Checked out"
-        # An administrator explicitly recorded that the requester did not
-        # attend an approved event that has already ended.
-        NO_SHOW = "NO_SHOW", "Marked as no-show"
         # The automatic three-days-before reminder was delivered in-app.
         REMINDER_SENT = "REMINDER_SENT", "Reminder sent"
         COMMENT = "COMMENT", "Comment"

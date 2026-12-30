@@ -296,7 +296,6 @@ class StatusChip extends StatelessWidget {
     'REJECTED': AppTheme.error,
     'CANCELLED': AppTheme.textMuted,
     'EXPIRED': AppTheme.warning,
-    'NO_SHOW': AppTheme.error,
     'AVAILABLE': AppTheme.success,
     'PARTIAL': AppTheme.warning,
     'UNAVAILABLE': AppTheme.error,

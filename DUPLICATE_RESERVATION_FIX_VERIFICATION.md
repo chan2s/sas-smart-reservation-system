@@ -153,7 +153,7 @@ assert len(response['recent_reservations']) == 5
 - [x] Frontend build passes without errors
 - [x] ORM queryset excludes pending statuses from recent query
 - [x] Pending statuses defined once: `[PENDING, APPROVED]`
-- [x] Recent history only shows: `[COMPLETED, REJECTED, CANCELLED, EXPIRED, NO_SHOW]`
+- [x] Recent history only shows: `[COMPLETED, REJECTED, CANCELLED, EXPIRED]`
 - [x] Datasets are mutually exclusive via backend logic (not frontend)
 
 ## Testing Instructions

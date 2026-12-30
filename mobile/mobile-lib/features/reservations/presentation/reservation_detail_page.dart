@@ -215,23 +215,6 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
     }
   }
 
-  Future<void> _markNoShow() async {
-    final confirmed = await confirmAction(
-      context,
-      title: 'Mark as no-show?',
-      message:
-          'The reservation is approved but was not checked in after the event '
-          'date. This status is final.',
-      confirmLabel: 'Mark no-show',
-      destructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    await _run(
-      () => _repo.action(widget.id, 'mark-no-show'),
-      success: 'Reservation marked as no-show.',
-    );
-  }
-
   Future<void> _uploadApprovalLetter() async {
     final image = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -896,7 +879,6 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                         );
                         await _load();
                       },
-                      onNoShow: _markNoShow,
                       onPayment: _paymentDialog,
                       onEdit: () => context
                           .push('/reservations/${widget.id}/edit')
@@ -1118,7 +1100,6 @@ class _Actions extends StatelessWidget {
     required this.onCancel,
     required this.onCheckIn,
     required this.onCheckOut,
-    required this.onNoShow,
     required this.onPayment,
     required this.onEdit,
     required this.onRebook,
@@ -1138,7 +1119,6 @@ class _Actions extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onCheckIn;
   final VoidCallback onCheckOut;
-  final VoidCallback onNoShow;
   final VoidCallback onPayment;
   final VoidCallback onEdit;
   final VoidCallback onRebook;
@@ -1177,9 +1157,6 @@ class _Actions extends StatelessWidget {
     }
     if (reservation.canCancel) {
       buttons.add(_button('Cancel', Icons.close, onCancel));
-    }
-    if (isStaff && reservation.canMarkNoShow) {
-      buttons.add(_button('Mark no-show', Icons.person_off_outlined, onNoShow));
     }
     if (isStaff &&
         reservation.requesterType == 'EXTERNAL' &&

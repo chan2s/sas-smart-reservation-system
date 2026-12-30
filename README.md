@@ -534,7 +534,6 @@ still be scheduled with the host's cron (or a Render cron job):
 | `/api/reservations/{id}/cancel/` | Cancel a reservation |
 | `/api/reservations/{id}/check_in/` | Check in |
 | `/api/reservations/{id}/check_out/` | Check out |
-| `POST /api/reservations/{id}/mark-no-show/` | Staff-only: mark an approved reservation as a no-show from the day after its event date |
 | `GET /api/reservations/checkin/{code}/` | QR scan lookup |
 | `POST /api/availability/check/` | Check availability and conflicts |
 | `POST /api/availability/resources/` | Smart resource recommendations |

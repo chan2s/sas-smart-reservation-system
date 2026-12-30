@@ -1,0 +1,221 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/apps/AndroidAppPromotion.tsx");const _jsxDEV = __vite__cjsImport3_react_jsxDevRuntime["jsxDEV"]; const _Fragment = __vite__cjsImport3_react_jsxDevRuntime["Fragment"];import { Download, Smartphone, X } from "/node_modules/.vite/deps/lucide-react.js?v=272f921b";
+import { Card } from "/src/components/ui/Card.tsx";
+import { cn } from "/src/lib/utils.ts";
+var _jsxFileName = "C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/apps/AndroidAppPromotion.tsx";
+import __vite__cjsImport3_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=272f921b";
+export const ANDROID_APP_DOWNLOAD_URL = "https://sasreserve.pgsytems.asia/downloads/gso-reserve.apk";
+function getPlatform() {
+	if (typeof navigator === "undefined") return "desktop";
+	const userAgent = navigator.userAgent;
+	if (/Android/i.test(userAgent)) return "android";
+	if (/iPhone|iPad|iPod/i.test(userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return "ios";
+	if (/Windows|Macintosh|Linux|X11/i.test(userAgent)) return "desktop";
+	return "unsupported";
+}
+function DownloadAction() {
+	return /* @__PURE__ */ _jsxDEV("a", {
+		href: ANDROID_APP_DOWNLOAD_URL,
+		download: "gsu-reserve.apk",
+		className: "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+		children: [/* @__PURE__ */ _jsxDEV(Download, {
+			className: "size-4",
+			"aria-hidden": "true"
+		}, void 0, false, {
+			fileName: _jsxFileName,
+			lineNumber: 27,
+			columnNumber: 7
+		}, this), "Download APK"]
+	}, void 0, true, {
+		fileName: _jsxFileName,
+		lineNumber: 22,
+		columnNumber: 5
+	}, this);
+}
+_c = DownloadAction;
+function PlatformDetails({ variant }) {
+	const platform = getPlatform();
+	return /* @__PURE__ */ _jsxDEV("div", {
+		className: "mt-4",
+		children: [
+			variant === "card" && /* @__PURE__ */ _jsxDEV("p", {
+				className: "text-sm font-medium text-ink",
+				children: "Supported platform: Android"
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 39,
+				columnNumber: 9
+			}, this),
+			platform === "android" || platform === "desktop" ? /* @__PURE__ */ _jsxDEV(_Fragment, { children: [/* @__PURE__ */ _jsxDEV(DownloadAction, {}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 43,
+				columnNumber: 11
+			}, this), /* @__PURE__ */ _jsxDEV("p", {
+				className: "mt-2 text-xs text-muted",
+				children: "If the download does not start, check your connection and try again."
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 44,
+				columnNumber: 11
+			}, this)] }, void 0, true, {
+				fileName: _jsxFileName,
+				lineNumber: 42,
+				columnNumber: 9
+			}, this) : null,
+			platform === "ios" ? /* @__PURE__ */ _jsxDEV("p", {
+				className: cn("text-sm text-body", variant === "card" ? "mt-2" : ""),
+				children: "The Android APK can be installed on Android devices. iPhone and iPad users can continue using the website."
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 50,
+				columnNumber: 9
+			}, this) : platform === "desktop" || platform === "android" ? /* @__PURE__ */ _jsxDEV("p", {
+				className: "mt-2 text-sm text-body",
+				children: "Android users can install the APK. iPhone and iPad users can continue using the website."
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 54,
+				columnNumber: 9
+			}, this) : /* @__PURE__ */ _jsxDEV("p", {
+				className: "mt-2 text-sm text-body",
+				children: "The APK is for Android devices. iPhone and iPad users can continue using the website."
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 58,
+				columnNumber: 9
+			}, this)
+		]
+	}, void 0, true, {
+		fileName: _jsxFileName,
+		lineNumber: 37,
+		columnNumber: 5
+	}, this);
+}
+_c2 = PlatformDetails;
+export function AndroidAppPromotion({ variant = "card", className, onDismiss }) {
+	const content = /* @__PURE__ */ _jsxDEV("div", {
+		className: "flex items-start gap-3",
+		children: [
+			/* @__PURE__ */ _jsxDEV("span", {
+				className: "flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ _jsxDEV(Smartphone, { className: "size-5" }, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 81,
+					columnNumber: 9
+				}, this)
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 77,
+				columnNumber: 7
+			}, this),
+			/* @__PURE__ */ _jsxDEV("div", {
+				className: "min-w-0 flex-1",
+				children: [
+					/* @__PURE__ */ _jsxDEV("p", {
+						className: "text-xs font-semibold uppercase tracking-wide text-brand",
+						children: "GSU RESERVE ANDROID APP"
+					}, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 84,
+						columnNumber: 9
+					}, this),
+					/* @__PURE__ */ _jsxDEV("h2", {
+						className: "mt-0.5 text-[17px] font-semibold text-ink",
+						children: variant === "notice" ? "Install GSU Reserve Mobile App" : "Install GSU Reserve Android App"
+					}, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 87,
+						columnNumber: 9
+					}, this),
+					/* @__PURE__ */ _jsxDEV("p", {
+						className: "mt-1 text-sm text-body",
+						children: variant === "notice" ? "Get convenient access to facility reservations, reservation tracking, and other supported mobile features." : "Download the official Android application for convenient access to GSU Reserve."
+					}, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 92,
+						columnNumber: 9
+					}, this),
+					/* @__PURE__ */ _jsxDEV(PlatformDetails, { variant }, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 97,
+						columnNumber: 9
+					}, this)
+				]
+			}, void 0, true, {
+				fileName: _jsxFileName,
+				lineNumber: 83,
+				columnNumber: 7
+			}, this),
+			onDismiss && /* @__PURE__ */ _jsxDEV("button", {
+				type: "button",
+				onClick: onDismiss,
+				"aria-label": "Dismiss Android app download notice",
+				className: "flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-soft hover:text-ink focus-ring",
+				children: /* @__PURE__ */ _jsxDEV(X, {
+					className: "size-4",
+					"aria-hidden": "true"
+				}, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 106,
+					columnNumber: 11
+				}, this)
+			}, void 0, false, {
+				fileName: _jsxFileName,
+				lineNumber: 100,
+				columnNumber: 9
+			}, this)
+		]
+	}, void 0, true, {
+		fileName: _jsxFileName,
+		lineNumber: 76,
+		columnNumber: 5
+	}, this);
+	if (variant === "notice") {
+		return /* @__PURE__ */ _jsxDEV("section", {
+			"aria-label": "GSU Reserve Android app",
+			className: cn("pointer-events-auto w-full rounded-xl border border-line bg-surface p-3.5 shadow-pop animate-fade-up", className),
+			children: content
+		}, void 0, false, {
+			fileName: _jsxFileName,
+			lineNumber: 114,
+			columnNumber: 7
+		}, this);
+	}
+	return /* @__PURE__ */ _jsxDEV(Card, {
+		className: cn("mt-6", className),
+		children: content
+	}, void 0, false, {
+		fileName: _jsxFileName,
+		lineNumber: 126,
+		columnNumber: 10
+	}, this);
+}
+_c3 = AndroidAppPromotion;
+var _c, _c2, _c3;
+$RefreshReg$(_c, "DownloadAction");
+$RefreshReg$(_c2, "PlatformDetails");
+$RefreshReg$(_c3, "AndroidAppPromotion");
+import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+import * as __vite_react_currentExports from "/src/components/apps/AndroidAppPromotion.tsx";
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react can't detect preamble. Something is wrong."
+    );
+  }
+
+  const currentExports = __vite_react_currentExports;
+  queueMicrotask(() => {
+    RefreshRuntime.registerExportsForReactRefresh("C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/apps/AndroidAppPromotion.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/apps/AndroidAppPromotion.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+function $RefreshReg$(type, id) { return RefreshRuntime.register(type, "C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/apps/AndroidAppPromotion.tsx" + ' ' + id); }
+function $RefreshSig$() { return RefreshRuntime.createSignatureFunctionForTransform(); }
+
+//# sourceMappingURL=data:application/json;base64,eyJtYXBwaW5ncyI6IkFBQUEsU0FBUyxVQUFVLFlBQVksU0FBUztBQUN4QyxTQUFTLFlBQVk7QUFDckIsU0FBUyxVQUFVOzs7QUFFbkIsT0FBTyxNQUFNLDJCQUNYO0FBSUYsU0FBUyxjQUEyQjtDQUNsQyxJQUFJLE9BQU8sY0FBYyxhQUFhLE9BQU87Q0FDN0MsTUFBTSxZQUFZLFVBQVU7Q0FDNUIsSUFBSSxXQUFXLEtBQUssU0FBUyxHQUFHLE9BQU87Q0FDdkMsSUFBSSxvQkFBb0IsS0FBSyxTQUFTLEtBQ25DLFVBQVUsYUFBYSxjQUFjLFVBQVUsaUJBQWlCLEdBQUksT0FBTztDQUM5RSxJQUFJLCtCQUErQixLQUFLLFNBQVMsR0FBRyxPQUFPO0NBQzNELE9BQU87QUFDVDtBQUVBLFNBQVMsaUJBQWlCO0NBQ3hCLE9BQ0Usd0JBQUMsS0FBRDtFQUNFLE1BQU07RUFDTixVQUFTO0VBQ1QsV0FBVTtZQUhaLENBS0Usd0JBQUMsVUFBRDtHQUFVLFdBQVU7R0FBUyxlQUFZO0VBQVE7Ozs7WUFBQyxjQUVqRDs7Ozs7O0FBRVA7O0FBRUEsU0FBUyxnQkFBZ0IsRUFBRSxXQUEyQztDQUNwRSxNQUFNLFdBQVcsWUFBWTtDQUU3QixPQUNFLHdCQUFDLE9BQUQ7RUFBSyxXQUFVO1lBQWY7R0FDRyxZQUFZLFVBQ1gsd0JBQUMsS0FBRDtJQUFHLFdBQVU7Y0FBK0I7R0FBOEI7Ozs7O0dBRTNFLGFBQWEsYUFBYSxhQUFhLFlBQ3RDLGdEQUNFLHdCQUFDLGdCQUFELENBQWlCOzs7O2FBQ2pCLHdCQUFDLEtBQUQ7SUFBRyxXQUFVO2NBQTBCO0dBRXBDOzs7O1dBQ0g7Ozs7Y0FDQTtHQUNILGFBQWEsUUFDWix3QkFBQyxLQUFEO0lBQUcsV0FBVyxHQUFHLHFCQUFxQixZQUFZLFNBQVMsU0FBUyxFQUFFO2NBQUc7R0FFdEU7Ozs7Y0FDRCxhQUFhLGFBQWEsYUFBYSxZQUN6Qyx3QkFBQyxLQUFEO0lBQUcsV0FBVTtjQUF5QjtHQUVuQzs7OztjQUVILHdCQUFDLEtBQUQ7SUFBRyxXQUFVO2NBQXlCO0dBRW5DOzs7OztFQUVGOzs7Ozs7QUFFVDs7QUFFQSxPQUFPLFNBQVMsb0JBQW9CLEVBQ2xDLFVBQVUsUUFDVixXQUNBLGFBS0M7Q0FDRCxNQUFNLFVBQ0osd0JBQUMsT0FBRDtFQUFLLFdBQVU7WUFBZjtHQUNFLHdCQUFDLFFBQUQ7SUFDRSxXQUFVO0lBQ1YsZUFBWTtjQUVaLHdCQUFDLFlBQUQsRUFBWSxXQUFVLFNBQVU7Ozs7O0dBQzVCOzs7OztHQUNOLHdCQUFDLE9BQUQ7SUFBSyxXQUFVO2NBQWY7S0FDRSx3QkFBQyxLQUFEO01BQUcsV0FBVTtnQkFBMkQ7S0FFckU7Ozs7O0tBQ0gsd0JBQUMsTUFBRDtNQUFJLFdBQVU7Z0JBQ1gsWUFBWSxXQUNULG1DQUNBO0tBQ0Y7Ozs7O0tBQ0osd0JBQUMsS0FBRDtNQUFHLFdBQVU7Z0JBQ1YsWUFBWSxXQUNULCtHQUNBO0tBQ0g7Ozs7O0tBQ0gsd0JBQUMsaUJBQUQsRUFBMEIsUUFBVTs7Ozs7SUFDakM7Ozs7OztHQUNKLGFBQ0Msd0JBQUMsVUFBRDtJQUNFLE1BQUs7SUFDTCxTQUFTO0lBQ1QsY0FBVztJQUNYLFdBQVU7Y0FFVix3QkFBQyxHQUFEO0tBQUcsV0FBVTtLQUFTLGVBQVk7SUFBUTs7Ozs7R0FDcEM7Ozs7O0VBRVA7Ozs7OztDQUdQLElBQUksWUFBWSxVQUFVO0VBQ3hCLE9BQ0Usd0JBQUMsV0FBRDtHQUNFLGNBQVc7R0FDWCxXQUFXLEdBQ1Qsd0dBQ0EsU0FDRjthQUVDO0VBQ007Ozs7O0NBRWI7Q0FFQSxPQUFPLHdCQUFDLE1BQUQ7RUFBTSxXQUFXLEdBQUcsUUFBUSxTQUFTO1lBQUk7Q0FBYzs7Ozs7QUFDaEUiLCJuYW1lcyI6W10sInNvdXJjZXMiOlsiQW5kcm9pZEFwcFByb21vdGlvbi50c3giXSwidmVyc2lvbiI6Mywic291cmNlc0NvbnRlbnQiOlsiaW1wb3J0IHsgRG93bmxvYWQsIFNtYXJ0cGhvbmUsIFggfSBmcm9tICdsdWNpZGUtcmVhY3QnXG5pbXBvcnQgeyBDYXJkIH0gZnJvbSAnQC9jb21wb25lbnRzL3VpL0NhcmQnXG5pbXBvcnQgeyBjbiB9IGZyb20gJ0AvbGliL3V0aWxzJ1xuXG5leHBvcnQgY29uc3QgQU5EUk9JRF9BUFBfRE9XTkxPQURfVVJMID1cbiAgJ2h0dHBzOi8vc2FzcmVzZXJ2ZS5wZ3N5dGVtcy5hc2lhL2Rvd25sb2Fkcy9nc28tcmVzZXJ2ZS5hcGsnXG5cbnR5cGUgQXBwUGxhdGZvcm0gPSAnYW5kcm9pZCcgfCAnaW9zJyB8ICdkZXNrdG9wJyB8ICd1bnN1cHBvcnRlZCdcblxuZnVuY3Rpb24gZ2V0UGxhdGZvcm0oKTogQXBwUGxhdGZvcm0ge1xuICBpZiAodHlwZW9mIG5hdmlnYXRvciA9PT0gJ3VuZGVmaW5lZCcpIHJldHVybiAnZGVza3RvcCdcbiAgY29uc3QgdXNlckFnZW50ID0gbmF2aWdhdG9yLnVzZXJBZ2VudFxuICBpZiAoL0FuZHJvaWQvaS50ZXN0KHVzZXJBZ2VudCkpIHJldHVybiAnYW5kcm9pZCdcbiAgaWYgKC9pUGhvbmV8aVBhZHxpUG9kL2kudGVzdCh1c2VyQWdlbnQpIHx8XG4gICAgKG5hdmlnYXRvci5wbGF0Zm9ybSA9PT0gJ01hY0ludGVsJyAmJiBuYXZpZ2F0b3IubWF4VG91Y2hQb2ludHMgPiAxKSkgcmV0dXJuICdpb3MnXG4gIGlmICgvV2luZG93c3xNYWNpbnRvc2h8TGludXh8WDExL2kudGVzdCh1c2VyQWdlbnQpKSByZXR1cm4gJ2Rlc2t0b3AnXG4gIHJldHVybiAndW5zdXBwb3J0ZWQnXG59XG5cbmZ1bmN0aW9uIERvd25sb2FkQWN0aW9uKCkge1xuICByZXR1cm4gKFxuICAgIDxhXG4gICAgICBocmVmPXtBTkRST0lEX0FQUF9ET1dOTE9BRF9VUkx9XG4gICAgICBkb3dubG9hZD1cImdzdS1yZXNlcnZlLmFwa1wiXG4gICAgICBjbGFzc05hbWU9XCJpbmxpbmUtZmxleCBtaW4taC0xMSBpdGVtcy1jZW50ZXIganVzdGlmeS1jZW50ZXIgZ2FwLTIgcm91bmRlZC1sZyBiZy1icmFuZCBweC01IHRleHQtc20gZm9udC1tZWRpdW0gdGV4dC13aGl0ZSBzaGFkb3ctc20gdHJhbnNpdGlvbi1jb2xvcnMgaG92ZXI6YmctYnJhbmQtZGFyayBmb2N1cy12aXNpYmxlOm91dGxpbmUtMiBmb2N1cy12aXNpYmxlOm91dGxpbmUtb2Zmc2V0LTIgZm9jdXMtdmlzaWJsZTpvdXRsaW5lLWJyYW5kXCJcbiAgICA+XG4gICAgICA8RG93bmxvYWQgY2xhc3NOYW1lPVwic2l6ZS00XCIgYXJpYS1oaWRkZW49XCJ0cnVlXCIgLz5cbiAgICAgIERvd25sb2FkIEFQS1xuICAgIDwvYT5cbiAgKVxufVxuXG5mdW5jdGlvbiBQbGF0Zm9ybURldGFpbHMoeyB2YXJpYW50IH06IHsgdmFyaWFudDogJ25vdGljZScgfCAnY2FyZCcgfSkge1xuICBjb25zdCBwbGF0Zm9ybSA9IGdldFBsYXRmb3JtKClcblxuICByZXR1cm4gKFxuICAgIDxkaXYgY2xhc3NOYW1lPVwibXQtNFwiPlxuICAgICAge3ZhcmlhbnQgPT09ICdjYXJkJyAmJiAoXG4gICAgICAgIDxwIGNsYXNzTmFtZT1cInRleHQtc20gZm9udC1tZWRpdW0gdGV4dC1pbmtcIj5TdXBwb3J0ZWQgcGxhdGZvcm06IEFuZHJvaWQ8L3A+XG4gICAgICApfVxuICAgICAge3BsYXRmb3JtID09PSAnYW5kcm9pZCcgfHwgcGxhdGZvcm0gPT09ICdkZXNrdG9wJyA/IChcbiAgICAgICAgPD5cbiAgICAgICAgICA8RG93bmxvYWRBY3Rpb24gLz5cbiAgICAgICAgICA8cCBjbGFzc05hbWU9XCJtdC0yIHRleHQteHMgdGV4dC1tdXRlZFwiPlxuICAgICAgICAgICAgSWYgdGhlIGRvd25sb2FkIGRvZXMgbm90IHN0YXJ0LCBjaGVjayB5b3VyIGNvbm5lY3Rpb24gYW5kIHRyeSBhZ2Fpbi5cbiAgICAgICAgICA8L3A+XG4gICAgICAgIDwvPlxuICAgICAgKSA6IG51bGx9XG4gICAgICB7cGxhdGZvcm0gPT09ICdpb3MnID8gKFxuICAgICAgICA8cCBjbGFzc05hbWU9e2NuKCd0ZXh0LXNtIHRleHQtYm9keScsIHZhcmlhbnQgPT09ICdjYXJkJyA/ICdtdC0yJyA6ICcnKX0+XG4gICAgICAgICAgVGhlIEFuZHJvaWQgQVBLIGNhbiBiZSBpbnN0YWxsZWQgb24gQW5kcm9pZCBkZXZpY2VzLiBpUGhvbmUgYW5kIGlQYWQgdXNlcnMgY2FuIGNvbnRpbnVlIHVzaW5nIHRoZSB3ZWJzaXRlLlxuICAgICAgICA8L3A+XG4gICAgICApIDogcGxhdGZvcm0gPT09ICdkZXNrdG9wJyB8fCBwbGF0Zm9ybSA9PT0gJ2FuZHJvaWQnID8gKFxuICAgICAgICA8cCBjbGFzc05hbWU9XCJtdC0yIHRleHQtc20gdGV4dC1ib2R5XCI+XG4gICAgICAgICAgQW5kcm9pZCB1c2VycyBjYW4gaW5zdGFsbCB0aGUgQVBLLiBpUGhvbmUgYW5kIGlQYWQgdXNlcnMgY2FuIGNvbnRpbnVlIHVzaW5nIHRoZSB3ZWJzaXRlLlxuICAgICAgICA8L3A+XG4gICAgICApIDogKFxuICAgICAgICA8cCBjbGFzc05hbWU9XCJtdC0yIHRleHQtc20gdGV4dC1ib2R5XCI+XG4gICAgICAgICAgVGhlIEFQSyBpcyBmb3IgQW5kcm9pZCBkZXZpY2VzLiBpUGhvbmUgYW5kIGlQYWQgdXNlcnMgY2FuIGNvbnRpbnVlIHVzaW5nIHRoZSB3ZWJzaXRlLlxuICAgICAgICA8L3A+XG4gICAgICApfVxuICAgIDwvZGl2PlxuICApXG59XG5cbmV4cG9ydCBmdW5jdGlvbiBBbmRyb2lkQXBwUHJvbW90aW9uKHtcbiAgdmFyaWFudCA9ICdjYXJkJyxcbiAgY2xhc3NOYW1lLFxuICBvbkRpc21pc3MsXG59OiB7XG4gIHZhcmlhbnQ/OiAnY2FyZCcgfCAnbm90aWNlJ1xuICBjbGFzc05hbWU/OiBzdHJpbmdcbiAgb25EaXNtaXNzPzogKCkgPT4gdm9pZFxufSkge1xuICBjb25zdCBjb250ZW50ID0gKFxuICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1zdGFydCBnYXAtM1wiPlxuICAgICAgPHNwYW5cbiAgICAgICAgY2xhc3NOYW1lPVwiZmxleCBzaXplLTExIHNocmluay0wIGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWNlbnRlciByb3VuZGVkLXhsIGJnLWJyYW5kLzEwIHRleHQtYnJhbmRcIlxuICAgICAgICBhcmlhLWhpZGRlbj1cInRydWVcIlxuICAgICAgPlxuICAgICAgICA8U21hcnRwaG9uZSBjbGFzc05hbWU9XCJzaXplLTVcIiAvPlxuICAgICAgPC9zcGFuPlxuICAgICAgPGRpdiBjbGFzc05hbWU9XCJtaW4tdy0wIGZsZXgtMVwiPlxuICAgICAgICA8cCBjbGFzc05hbWU9XCJ0ZXh0LXhzIGZvbnQtc2VtaWJvbGQgdXBwZXJjYXNlIHRyYWNraW5nLXdpZGUgdGV4dC1icmFuZFwiPlxuICAgICAgICAgIEdTVSBSRVNFUlZFIEFORFJPSUQgQVBQXG4gICAgICAgIDwvcD5cbiAgICAgICAgPGgyIGNsYXNzTmFtZT1cIm10LTAuNSB0ZXh0LVsxN3B4XSBmb250LXNlbWlib2xkIHRleHQtaW5rXCI+XG4gICAgICAgICAge3ZhcmlhbnQgPT09ICdub3RpY2UnXG4gICAgICAgICAgICA/ICdJbnN0YWxsIEdTVSBSZXNlcnZlIE1vYmlsZSBBcHAnXG4gICAgICAgICAgICA6ICdJbnN0YWxsIEdTVSBSZXNlcnZlIEFuZHJvaWQgQXBwJ31cbiAgICAgICAgPC9oMj5cbiAgICAgICAgPHAgY2xhc3NOYW1lPVwibXQtMSB0ZXh0LXNtIHRleHQtYm9keVwiPlxuICAgICAgICAgIHt2YXJpYW50ID09PSAnbm90aWNlJ1xuICAgICAgICAgICAgPyAnR2V0IGNvbnZlbmllbnQgYWNjZXNzIHRvIGZhY2lsaXR5IHJlc2VydmF0aW9ucywgcmVzZXJ2YXRpb24gdHJhY2tpbmcsIGFuZCBvdGhlciBzdXBwb3J0ZWQgbW9iaWxlIGZlYXR1cmVzLidcbiAgICAgICAgICAgIDogJ0Rvd25sb2FkIHRoZSBvZmZpY2lhbCBBbmRyb2lkIGFwcGxpY2F0aW9uIGZvciBjb252ZW5pZW50IGFjY2VzcyB0byBHU1UgUmVzZXJ2ZS4nfVxuICAgICAgICA8L3A+XG4gICAgICAgIDxQbGF0Zm9ybURldGFpbHMgdmFyaWFudD17dmFyaWFudH0gLz5cbiAgICAgIDwvZGl2PlxuICAgICAge29uRGlzbWlzcyAmJiAoXG4gICAgICAgIDxidXR0b25cbiAgICAgICAgICB0eXBlPVwiYnV0dG9uXCJcbiAgICAgICAgICBvbkNsaWNrPXtvbkRpc21pc3N9XG4gICAgICAgICAgYXJpYS1sYWJlbD1cIkRpc21pc3MgQW5kcm9pZCBhcHAgZG93bmxvYWQgbm90aWNlXCJcbiAgICAgICAgICBjbGFzc05hbWU9XCJmbGV4IHNpemUtOSBzaHJpbmstMCBpdGVtcy1jZW50ZXIganVzdGlmeS1jZW50ZXIgcm91bmRlZC1sZyB0ZXh0LW11dGVkIGhvdmVyOmJnLXNvZnQgaG92ZXI6dGV4dC1pbmsgZm9jdXMtcmluZ1wiXG4gICAgICAgID5cbiAgICAgICAgICA8WCBjbGFzc05hbWU9XCJzaXplLTRcIiBhcmlhLWhpZGRlbj1cInRydWVcIiAvPlxuICAgICAgICA8L2J1dHRvbj5cbiAgICAgICl9XG4gICAgPC9kaXY+XG4gIClcblxuICBpZiAodmFyaWFudCA9PT0gJ25vdGljZScpIHtcbiAgICByZXR1cm4gKFxuICAgICAgPHNlY3Rpb25cbiAgICAgICAgYXJpYS1sYWJlbD1cIkdTVSBSZXNlcnZlIEFuZHJvaWQgYXBwXCJcbiAgICAgICAgY2xhc3NOYW1lPXtjbihcbiAgICAgICAgICAncG9pbnRlci1ldmVudHMtYXV0byB3LWZ1bGwgcm91bmRlZC14bCBib3JkZXIgYm9yZGVyLWxpbmUgYmctc3VyZmFjZSBwLTMuNSBzaGFkb3ctcG9wIGFuaW1hdGUtZmFkZS11cCcsXG4gICAgICAgICAgY2xhc3NOYW1lLFxuICAgICAgICApfVxuICAgICAgPlxuICAgICAgICB7Y29udGVudH1cbiAgICAgIDwvc2VjdGlvbj5cbiAgICApXG4gIH1cblxuICByZXR1cm4gPENhcmQgY2xhc3NOYW1lPXtjbignbXQtNicsIGNsYXNzTmFtZSl9Pntjb250ZW50fTwvQ2FyZD5cbn1cbiJdfQ==

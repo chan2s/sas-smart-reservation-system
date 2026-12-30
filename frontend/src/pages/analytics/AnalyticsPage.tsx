@@ -50,7 +50,6 @@ export function AnalyticsPage() {
         <MetricCard label="Facility utilization" value={utilization?.facility.overall ?? null} suffix="%" tone="text-brand" />
         <MetricCard label="Equipment utilization" value={utilization?.equipment.overall ?? null} suffix="%" tone="text-status-approved" />
         <MetricCard label="Cancellation rate" value={insights?.cancellation_rate ?? null} suffix="%" tone="text-status-pending" />
-        <MetricCard label="No-show rate" value={insights?.no_show_rate ?? null} suffix="%" tone="text-status-rejected" />
       </div>
 
       {/* Trends + peak hours */}

@@ -97,7 +97,7 @@ listed under `COMPLETED TASKS`. Add focused tests; do not weaken existing ones.
 - [ ] Test internal requester workflow (create, OTP edit, cancel, check-in,
       rebook expired).
 - [ ] Test staff operations (approve/reject/request changes, payments,
-      check-in/out, no-show, reschedule review).
+      check-in/out, reschedule review).
 - [ ] Test administrator permissions and route guards.
 - [ ] Test scheduling and availability rules (08:00 minimum, operating hours,
       approved-only blocking, capacity, alternatives).
@@ -219,7 +219,7 @@ check-in; expired-reservation rebook (`rebooked_from_id`); notifications.
 `PAYMENT_WARNING` acknowledgement); reject with reason; request changes;
 reschedule approve/reject/request-info; external payments (down/full) and
 derived payment position; QR scan lookup (`/reservations/checkin/<uuid>/`);
-check-out inspection with optional photo; no-show; approval PDF/DOCX and routing
+check-out inspection with optional photo; approval PDF/DOCX and routing
 letter access; retry/resend approval email; organization registry, detail,
 verification actions; facility CRUD and resource assignment; equipment CRUD,
 maintenance placement/history, issue reporting; maintenance resolution.
@@ -251,7 +251,6 @@ actions plus admin auto-approval behaviour delegated to the backend).
 **Implemented:** Persisted server-side in-app notifications; feed; unread count
 with 60-second polling plus refresh on app resume; mark one/all read; deep links
 mapped from web paths (`/reservations/<id>`) to mobile routes; staff
-possible-no-show alerts surfaced from the API.
 
 **Decision (recorded, not faked):** Firebase Cloud Messaging is **not**
 implemented. The backend has no device-token model, FCM credentials, or sender,

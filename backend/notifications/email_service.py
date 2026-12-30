@@ -110,7 +110,6 @@ CHECK_IN_INSTRUCTIONS = (
 #: Email subjects used across reservation notifications.
 APPROVAL_SUBJECT = "Reservation Approved - GSU RESERVE"
 REMINDER_SUBJECT = "Check-In Reminder - GSU RESERVE"
-NO_SHOW_SUBJECT = "Reservation No-Show Notice - GSU RESERVE"
 BOOKING_CONFIRMATION_SUBJECT = "GSU RESERVE - Booking Confirmation"
 
 #: Default subject of an administrator's revision request. The claim reference
@@ -885,109 +884,6 @@ def send_reservation_checkin_reminder(
         reason = _classify_email_error(exc)
         logger.error(
             "Check-in reminder email FAILED for reservation %s to %s (%s): %s",
-            reservation.reservation_id,
-            email,
-            type(exc).__name__,
-            str(exc)[:200],
-        )
-        return False, reason
-
-
-def send_reservation_no_show_notice(
-    reservation,
-    actor,
-) -> tuple[bool, Optional[str]]:
-    """Send the branded no-show notice to the requester of a reservation that was
-
-    marked as a no-show. The notice is intentionally plain and factual and does not
-    invent penalties, fines, or restrictions that are not part of the existing
-    application policy.
-
-    Returns ``(success, error_category)`` with the same categories as
-    :func:`send_reservation_approved` (``no_email``, ``template``, ``smtp``,
-    ``smtp_authentication``, ``invalid_recipient``, ``connection``,
-    ``configuration``, ``unknown``; ``None`` on success). Delivery never raises
-    into the caller.
-    """
-    email = resolve_requester_email(reservation, actor)
-    if not email:
-        return False, "no_email"
-
-    try:
-        context = build_reservation_context(
-            reservation,
-            status=reservation.Status.NO_SHOW,
-            status_label="No-show",
-            message=(
-                f"Your reservation {reservation.reservation_id} for {reservation.event_name} "
-                f"at {reservation.facility.name} on {reservation.date} "
-                f"({reservation.start_time:%H:%M}-{reservation.end_time:%H:%M}) "
-                "was marked as a no-show because check-in was not recorded within the "
-                "allowed period."
-            ),
-            next_action=(
-                "If you believe this was recorded in error, please contact the GSU Office "
-                "as soon as possible."
-            ),
-        )
-    except ImproperlyConfigured:
-        return False, "configuration"
-    context["marked_by"] = (
-        actor.display_name if actor and getattr(actor, "pk", None) else "GSU Office"
-    )
-
-    try:
-        html_message = render_to_string(
-            "emails/reservation_no_show_notice.html", context
-        )
-        plain_message = render_to_string(
-            "emails/reservation_no_show_notice.txt", context
-        )
-    except Exception as exc:  # noqa: BLE001 — report, never break the action
-        logger.error(
-            "No-show notice email template render failed for %s: %s",
-            reservation.reservation_id,
-            str(exc)[:200],
-        )
-        return False, _classify_email_error(exc)
-
-    try:
-        message = EmailMultiAlternatives(
-            subject=NO_SHOW_SUBJECT,
-            body=plain_message,
-            from_email=getattr(
-                settings, "DEFAULT_FROM_EMAIL", "GSU RESERVE <noreply@example.com>"
-            ),
-            to=[email],
-        )
-        message.attach_alternative(html_message, "text/html")
-        sent, send_exc = _deliver(message)
-        if sent:
-            logger.info(
-                "No-show notice email sent for reservation %s to %s "
-                "(domain: %s)",
-                reservation.reservation_id,
-                email.split("@")[0] if "@" in email else "unknown",
-                email.split("@")[1] if "@" in email else "unknown",
-            )
-            return True, None
-        if send_exc is not None:
-            reason = _classify_email_error(send_exc)
-            logger.error(
-                "No-show notice email FAILED for reservation %s to %s "
-                "(%s: %s) after %d connection attempts.",
-                reservation.reservation_id,
-                email,
-                type(send_exc).__name__,
-                str(send_exc)[:200],
-                SMTP_CONNECT_MAX_ATTEMPTS,
-            )
-            return False, reason
-        return False, "smtp"
-    except Exception as exc:  # noqa: BLE001 — delivery must never break the action
-        reason = _classify_email_error(exc)
-        logger.error(
-            "No-show notice email FAILED for reservation %s to %s (%s): %s",
             reservation.reservation_id,
             email,
             type(exc).__name__,

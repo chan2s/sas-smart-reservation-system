@@ -253,7 +253,6 @@ class StatusChip extends StatelessWidget {
     'REJECTED': Color(0xFFB3261E),
     'CANCELLED': Color(0xFF6B7280),
     'EXPIRED': Color(0xFF9A5B13),
-    'NO_SHOW': Color(0xFFC2410C),
     'AVAILABLE': Color(0xFF1B7F4B),
     'PARTIAL': Color(0xFFB7791F),
     'UNAVAILABLE': Color(0xFFB3261E),

@@ -28,7 +28,6 @@ class _ReservationListPageState extends ConsumerState<ReservationListPage> {
     ('REJECTED', 'Rejected'),
     ('CANCELLED', 'Cancelled'),
     ('EXPIRED', 'Expired'),
-    ('NO_SHOW', 'No-show'),
   ];
 
   late String _status;

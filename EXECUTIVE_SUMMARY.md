@@ -59,7 +59,7 @@ Two critical bugs were identified and resolved:
 
 ### Datasets
 - **Pending:** `[PENDING, APPROVED]` statuses
-- **Recent:** `[COMPLETED, REJECTED, CANCELLED, EXPIRED, NO_SHOW]` statuses
+- **Recent:** `[COMPLETED, REJECTED, CANCELLED, EXPIRED]` statuses
 - **Isolation:** Guaranteed via backend `.exclude()` logic, not frontend
 
 ---

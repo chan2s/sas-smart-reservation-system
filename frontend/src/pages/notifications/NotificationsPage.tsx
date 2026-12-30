@@ -75,7 +75,7 @@ export function NotificationsPage() {
         ) : (
           <ul className="divide-y divide-line">
             {(data?.results ?? []).map((notification) => (
-              <NotificationRow key={`${notification.source ?? 'notification'}-${notification.id}`} notification={notification} />
+              <NotificationRow key={notification.id} notification={notification} />
             ))}
           </ul>
         )}

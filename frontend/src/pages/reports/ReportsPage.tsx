@@ -2,7 +2,6 @@ import { useState } from 'react'
 import {
   ArrowLeft,
   Building2,
-  CalendarX2,
   Download,
   FileSpreadsheet,
   FileText,
@@ -26,7 +25,6 @@ const reportIcons: Record<string, React.ReactNode> = {
   equipment: <Package className="size-5" />,
   maintenance: <Wrench className="size-5" />,
   organizations: <Users className="size-5" />,
-  'no-show': <CalendarX2 className="size-5" />,
 }
 
 export function ReportsPage() {

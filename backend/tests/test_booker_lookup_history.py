@@ -449,7 +449,7 @@ class BooterLookupHistoryTests(TestCase):
         assert len(details["pending_reservations"]) == 0
 
     def test_rejected_cancelled_counted_in_rejected(self):
-        """REJECTED, CANCELLED, EXPIRED, NO_SHOW all count as 'rejected'."""
+        """REJECTED, CANCELLED, and EXPIRED all count as 'rejected'."""
         now = timezone.now()
         base_date = now.date()
 
@@ -458,7 +458,6 @@ class BooterLookupHistoryTests(TestCase):
             Reservation.Status.REJECTED,
             Reservation.Status.CANCELLED,
             Reservation.Status.EXPIRED,
-            Reservation.Status.NO_SHOW,
         ]
 
         for idx, status in enumerate(statuses_to_count):
@@ -490,8 +489,8 @@ class BooterLookupHistoryTests(TestCase):
         details = booker_lookup.details_for(verification)
         summary = details["reservation_summary"]
 
-        assert summary["total"] == 4
-        assert summary["rejected"] == 4
+        assert summary["total"] == 3
+        assert summary["rejected"] == 3
 
     def test_recent_reservations_ordered_by_created_at(self):
         """Recent reservations are returned in descending created_at order."""

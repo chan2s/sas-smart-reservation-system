@@ -1,0 +1,182 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/offline/OfflineBanner.tsx");const _jsxDEV = __vite__cjsImport5_react_jsxDevRuntime["jsxDEV"];import { Link } from "/node_modules/.vite/deps/react-router-dom.js?v=272f921b";
+import { CloudOff, Database, RefreshCw, TriangleAlert, WifiOff } from "/node_modules/.vite/deps/lucide-react.js?v=272f921b";
+import { useOffline } from "/src/hooks/useOffline.tsx";
+import { formatDateTime } from "/src/lib/utils.ts";
+import { cn } from "/src/lib/utils.ts";
+var _jsxFileName = "C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/offline/OfflineBanner.tsx";
+import __vite__cjsImport5_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=272f921b";
+var _s = $RefreshSig$();
+/**
+* Persistent, unobtrusive connectivity + synchronization banner.
+*
+* Rendered once in the app (never per-route) so it cannot duplicate as the user
+* navigates. It is intentionally informational: cached pages stay usable, but
+* every server-dependent write is either queued explicitly or refused.
+*
+* It is hidden only when the backend is reachable AND there is no queued,
+* failed, or recently synchronized work — i.e. when there is nothing to say.
+*/
+export function OfflineBanner() {
+	_s();
+	const { online, browserOnline, checking, status, lastSyncedAt, hasBackup, backupError, pendingCount, failedCount, syncError, syncing, retryConnection, synchronize } = useOffline();
+	const hasSyncWork = pendingCount > 0 || failedCount > 0 || syncing;
+	if (online && !hasSyncWork && !syncError) return null;
+	const heading = !online ? browserOnline ? "Can't reach GSU RESERVE — showing saved information." : "You're offline — showing saved information." : syncing ? "Synchronizing saved changes with GSU RESERVE…" : failedCount > 0 ? `${failedCount} saved change${failedCount === 1 ? "" : "s"} could not be synchronized.` : `${pendingCount} saved change${pendingCount === 1 ? "" : "s"} waiting to synchronize.`;
+	const backupLabel = hasBackup && lastSyncedAt ? `Local backup · Updated ${formatDateTime(lastSyncedAt)}` : "No saved information on this device yet.";
+	const tone = !online || failedCount > 0 ? "warning" : "info";
+	return /* @__PURE__ */ _jsxDEV("div", {
+		role: "status",
+		"aria-live": "polite",
+		className: cn("border-b", tone === "warning" ? "border-status-pending/30 bg-status-pending-bg" : "border-brand/20 bg-brand-soft"),
+		children: /* @__PURE__ */ _jsxDEV("div", {
+			className: "mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4 sm:px-6 lg:px-10",
+			children: [/* @__PURE__ */ _jsxDEV("div", {
+				className: "flex min-w-0 items-start gap-2.5 sm:items-center",
+				children: [/* @__PURE__ */ _jsxDEV("span", {
+					className: cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full sm:mt-0", tone === "warning" ? "bg-status-pending/15 text-status-pending" : "bg-brand/10 text-brand"),
+					children: !online ? browserOnline ? /* @__PURE__ */ _jsxDEV(CloudOff, { className: "size-4" }, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 77,
+						columnNumber: 17
+					}, this) : /* @__PURE__ */ _jsxDEV(WifiOff, { className: "size-4" }, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 79,
+						columnNumber: 17
+					}, this) : failedCount > 0 ? /* @__PURE__ */ _jsxDEV(TriangleAlert, { className: "size-4" }, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 82,
+						columnNumber: 15
+					}, this) : /* @__PURE__ */ _jsxDEV(RefreshCw, { className: syncing ? "size-4 animate-spin" : "size-4" }, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 84,
+						columnNumber: 15
+					}, this)
+				}, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 67,
+					columnNumber: 11
+				}, this), /* @__PURE__ */ _jsxDEV("div", {
+					className: "min-w-0",
+					children: [
+						/* @__PURE__ */ _jsxDEV("p", {
+							className: "text-[13.5px] font-semibold text-ink",
+							children: heading
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 88,
+							columnNumber: 13
+						}, this),
+						/* @__PURE__ */ _jsxDEV("p", {
+							className: "flex items-center gap-1.5 text-xs text-body",
+							children: [/* @__PURE__ */ _jsxDEV(Database, {
+								className: "size-3.5 shrink-0 text-muted",
+								"aria-hidden": true
+							}, void 0, false, {
+								fileName: _jsxFileName,
+								lineNumber: 90,
+								columnNumber: 15
+							}, this), /* @__PURE__ */ _jsxDEV("span", {
+								className: "truncate",
+								children: status === "synchronized" ? "All saved changes are confirmed by the server." : backupLabel
+							}, void 0, false, {
+								fileName: _jsxFileName,
+								lineNumber: 91,
+								columnNumber: 15
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 89,
+							columnNumber: 13
+						}, this),
+						(syncError || backupError) && /* @__PURE__ */ _jsxDEV("p", {
+							className: "mt-0.5 text-xs text-status-rejected",
+							children: syncError ?? `Backup not updated: ${backupError}`
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 98,
+							columnNumber: 15
+						}, this)
+					]
+				}, void 0, true, {
+					fileName: _jsxFileName,
+					lineNumber: 87,
+					columnNumber: 11
+				}, this)]
+			}, void 0, true, {
+				fileName: _jsxFileName,
+				lineNumber: 66,
+				columnNumber: 9
+			}, this), /* @__PURE__ */ _jsxDEV("div", {
+				className: "flex shrink-0 items-center gap-2 sm:ml-auto",
+				children: [/* @__PURE__ */ _jsxDEV(Link, {
+					to: "/offline",
+					className: "inline-flex h-8 items-center rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:border-line-strong",
+					children: pendingCount > 0 || failedCount > 0 ? "Sync details" : "View saved info"
+				}, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 106,
+					columnNumber: 11
+				}, this), /* @__PURE__ */ _jsxDEV("button", {
+					type: "button",
+					onClick: () => void (online ? synchronize() : retryConnection()),
+					disabled: checking || syncing,
+					className: "inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60",
+					children: [/* @__PURE__ */ _jsxDEV(RefreshCw, {
+						className: checking || syncing ? "size-3.5 animate-spin" : "size-3.5",
+						"aria-hidden": true
+					}, void 0, false, {
+						fileName: _jsxFileName,
+						lineNumber: 118,
+						columnNumber: 13
+					}, this), syncing ? "Synchronizing…" : checking ? "Checking…" : online ? "Sync now" : "Retry"]
+				}, void 0, true, {
+					fileName: _jsxFileName,
+					lineNumber: 112,
+					columnNumber: 11
+				}, this)]
+			}, void 0, true, {
+				fileName: _jsxFileName,
+				lineNumber: 105,
+				columnNumber: 9
+			}, this)]
+		}, void 0, true, {
+			fileName: _jsxFileName,
+			lineNumber: 65,
+			columnNumber: 7
+		}, this)
+	}, void 0, false, {
+		fileName: _jsxFileName,
+		lineNumber: 55,
+		columnNumber: 5
+	}, this);
+}
+_s(OfflineBanner, "lvPiqxO+H1Al949ZGyGi7MDK460=", false, function() {
+	return [useOffline];
+});
+_c = OfflineBanner;
+var _c;
+$RefreshReg$(_c, "OfflineBanner");
+import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+import * as __vite_react_currentExports from "/src/components/offline/OfflineBanner.tsx";
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react can't detect preamble. Something is wrong."
+    );
+  }
+
+  const currentExports = __vite_react_currentExports;
+  queueMicrotask(() => {
+    RefreshRuntime.registerExportsForReactRefresh("C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/offline/OfflineBanner.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/offline/OfflineBanner.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+function $RefreshReg$(type, id) { return RefreshRuntime.register(type, "C:/Users/Cristian/SAS Smart Facility and Resource Reservation System/frontend/src/components/offline/OfflineBanner.tsx" + ' ' + id); }
+function $RefreshSig$() { return RefreshRuntime.createSignatureFunctionForTransform(); }
+
+//# sourceMappingURL=data:application/json;base64,eyJtYXBwaW5ncyI6IkFBQUEsU0FBUyxZQUFZO0FBQ3JCLFNBQVMsVUFBVSxVQUFVLFdBQVcsZUFBZSxlQUFlO0FBQ3RFLFNBQVMsa0JBQWtCO0FBQzNCLFNBQVMsc0JBQXNCO0FBQy9CLFNBQVMsVUFBVTs7Ozs7Ozs7Ozs7Ozs7QUFZbkIsT0FBTyxTQUFTLGdCQUFnQjs7Q0FDOUIsTUFBTSxFQUNKLFFBQ0EsZUFDQSxVQUNBLFFBQ0EsY0FDQSxXQUNBLGFBQ0EsY0FDQSxhQUNBLFdBQ0EsU0FDQSxpQkFDQSxnQkFDRSxXQUFXO0NBRWYsTUFBTSxjQUFjLGVBQWUsS0FBSyxjQUFjLEtBQUs7Q0FDM0QsSUFBSSxVQUFVLENBQUMsZUFBZSxDQUFDLFdBQVcsT0FBTztDQUVqRCxNQUFNLFVBQVUsQ0FBQyxTQUNiLGdCQUNFLHlEQUNBLGdEQUNGLFVBQ0Usa0RBQ0EsY0FBYyxJQUNaLEdBQUcsWUFBWSxlQUFlLGdCQUFnQixJQUFJLEtBQUssSUFBSSwrQkFDM0QsR0FBRyxhQUFhLGVBQWUsaUJBQWlCLElBQUksS0FBSyxJQUFJO0NBRXJFLE1BQU0sY0FDSixhQUFhLGVBQ1QsMEJBQTBCLGVBQWUsWUFBWSxNQUNyRDtDQUVOLE1BQU0sT0FBTyxDQUFDLFVBQVUsY0FBYyxJQUFJLFlBQVk7Q0FFdEQsT0FDRSx3QkFBQyxPQUFEO0VBQ0UsTUFBSztFQUNMLGFBQVU7RUFDVixXQUFXLEdBQ1QsWUFDQSxTQUFTLFlBQ0wsa0RBQ0EsK0JBQ047WUFFQSx3QkFBQyxPQUFEO0dBQUssV0FBVTthQUFmLENBQ0Usd0JBQUMsT0FBRDtJQUFLLFdBQVU7Y0FBZixDQUNFLHdCQUFDLFFBQUQ7S0FDRSxXQUFXLEdBQ1QsZ0ZBQ0EsU0FBUyxZQUNMLDZDQUNBLHdCQUNOO2VBRUMsQ0FBQyxTQUNBLGdCQUNFLHdCQUFDLFVBQUQsRUFBVSxXQUFVLFNBQVU7Ozs7Z0JBRTlCLHdCQUFDLFNBQUQsRUFBUyxXQUFVLFNBQVU7Ozs7Z0JBRTdCLGNBQWMsSUFDaEIsd0JBQUMsZUFBRCxFQUFlLFdBQVUsU0FBVTs7OztnQkFFbkMsd0JBQUMsV0FBRCxFQUFXLFdBQVcsVUFBVSx3QkFBd0IsU0FBVzs7Ozs7SUFFakU7Ozs7Y0FDTix3QkFBQyxPQUFEO0tBQUssV0FBVTtlQUFmO01BQ0Usd0JBQUMsS0FBRDtPQUFHLFdBQVU7aUJBQXdDO01BQVc7Ozs7O01BQ2hFLHdCQUFDLEtBQUQ7T0FBRyxXQUFVO2lCQUFiLENBQ0Usd0JBQUMsVUFBRDtRQUFVLFdBQVU7UUFBK0I7T0FBYTs7OztpQkFDaEUsd0JBQUMsUUFBRDtRQUFNLFdBQVU7a0JBQ2IsV0FBVyxpQkFDUixtREFDQTtPQUNBOzs7O2VBQ0w7Ozs7OztPQUNELGFBQWEsZ0JBQ2Isd0JBQUMsS0FBRDtPQUFHLFdBQVU7aUJBQ1YsYUFBYSx1QkFBdUI7TUFDcEM7Ozs7O0tBRUY7Ozs7O1lBQ0Y7Ozs7O2FBRUwsd0JBQUMsT0FBRDtJQUFLLFdBQVU7Y0FBZixDQUNFLHdCQUFDLE1BQUQ7S0FDRSxJQUFHO0tBQ0gsV0FBVTtlQUVULGVBQWUsS0FBSyxjQUFjLElBQUksaUJBQWlCO0lBQ3BEOzs7O2NBQ04sd0JBQUMsVUFBRDtLQUNFLE1BQUs7S0FDTCxlQUFlLE1BQU0sU0FBUyxZQUFZLElBQUksZ0JBQWdCO0tBQzlELFVBQVUsWUFBWTtLQUN0QixXQUFVO2VBSlosQ0FNRSx3QkFBQyxXQUFEO01BQ0UsV0FBVyxZQUFZLFVBQVUsMEJBQTBCO01BQzNEO0tBQ0Q7Ozs7ZUFDQSxVQUFVLG1CQUFtQixXQUFXLGNBQWMsU0FBUyxhQUFhLE9BQ3ZFOzs7OztZQUNMOzs7OztXQUNGOzs7Ozs7Q0FDRjs7Ozs7QUFFVCIsIm5hbWVzIjpbXSwic291cmNlcyI6WyJPZmZsaW5lQmFubmVyLnRzeCJdLCJ2ZXJzaW9uIjozLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyBMaW5rIH0gZnJvbSAncmVhY3Qtcm91dGVyLWRvbSdcbmltcG9ydCB7IENsb3VkT2ZmLCBEYXRhYmFzZSwgUmVmcmVzaEN3LCBUcmlhbmdsZUFsZXJ0LCBXaWZpT2ZmIH0gZnJvbSAnbHVjaWRlLXJlYWN0J1xuaW1wb3J0IHsgdXNlT2ZmbGluZSB9IGZyb20gJ0AvaG9va3MvdXNlT2ZmbGluZSdcbmltcG9ydCB7IGZvcm1hdERhdGVUaW1lIH0gZnJvbSAnQC9saWIvdXRpbHMnXG5pbXBvcnQgeyBjbiB9IGZyb20gJ0AvbGliL3V0aWxzJ1xuXG4vKipcbiAqIFBlcnNpc3RlbnQsIHVub2J0cnVzaXZlIGNvbm5lY3Rpdml0eSArIHN5bmNocm9uaXphdGlvbiBiYW5uZXIuXG4gKlxuICogUmVuZGVyZWQgb25jZSBpbiB0aGUgYXBwIChuZXZlciBwZXItcm91dGUpIHNvIGl0IGNhbm5vdCBkdXBsaWNhdGUgYXMgdGhlIHVzZXJcbiAqIG5hdmlnYXRlcy4gSXQgaXMgaW50ZW50aW9uYWxseSBpbmZvcm1hdGlvbmFsOiBjYWNoZWQgcGFnZXMgc3RheSB1c2FibGUsIGJ1dFxuICogZXZlcnkgc2VydmVyLWRlcGVuZGVudCB3cml0ZSBpcyBlaXRoZXIgcXVldWVkIGV4cGxpY2l0bHkgb3IgcmVmdXNlZC5cbiAqXG4gKiBJdCBpcyBoaWRkZW4gb25seSB3aGVuIHRoZSBiYWNrZW5kIGlzIHJlYWNoYWJsZSBBTkQgdGhlcmUgaXMgbm8gcXVldWVkLFxuICogZmFpbGVkLCBvciByZWNlbnRseSBzeW5jaHJvbml6ZWQgd29yayDigJQgaS5lLiB3aGVuIHRoZXJlIGlzIG5vdGhpbmcgdG8gc2F5LlxuICovXG5leHBvcnQgZnVuY3Rpb24gT2ZmbGluZUJhbm5lcigpIHtcbiAgY29uc3Qge1xuICAgIG9ubGluZSxcbiAgICBicm93c2VyT25saW5lLFxuICAgIGNoZWNraW5nLFxuICAgIHN0YXR1cyxcbiAgICBsYXN0U3luY2VkQXQsXG4gICAgaGFzQmFja3VwLFxuICAgIGJhY2t1cEVycm9yLFxuICAgIHBlbmRpbmdDb3VudCxcbiAgICBmYWlsZWRDb3VudCxcbiAgICBzeW5jRXJyb3IsXG4gICAgc3luY2luZyxcbiAgICByZXRyeUNvbm5lY3Rpb24sXG4gICAgc3luY2hyb25pemUsXG4gIH0gPSB1c2VPZmZsaW5lKClcblxuICBjb25zdCBoYXNTeW5jV29yayA9IHBlbmRpbmdDb3VudCA+IDAgfHwgZmFpbGVkQ291bnQgPiAwIHx8IHN5bmNpbmdcbiAgaWYgKG9ubGluZSAmJiAhaGFzU3luY1dvcmsgJiYgIXN5bmNFcnJvcikgcmV0dXJuIG51bGxcblxuICBjb25zdCBoZWFkaW5nID0gIW9ubGluZVxuICAgID8gYnJvd3Nlck9ubGluZVxuICAgICAgPyBcIkNhbid0IHJlYWNoIEdTVSBSRVNFUlZFIOKAlCBzaG93aW5nIHNhdmVkIGluZm9ybWF0aW9uLlwiXG4gICAgICA6IFwiWW91J3JlIG9mZmxpbmUg4oCUIHNob3dpbmcgc2F2ZWQgaW5mb3JtYXRpb24uXCJcbiAgICA6IHN5bmNpbmdcbiAgICAgID8gJ1N5bmNocm9uaXppbmcgc2F2ZWQgY2hhbmdlcyB3aXRoIEdTVSBSRVNFUlZF4oCmJ1xuICAgICAgOiBmYWlsZWRDb3VudCA+IDBcbiAgICAgICAgPyBgJHtmYWlsZWRDb3VudH0gc2F2ZWQgY2hhbmdlJHtmYWlsZWRDb3VudCA9PT0gMSA/ICcnIDogJ3MnfSBjb3VsZCBub3QgYmUgc3luY2hyb25pemVkLmBcbiAgICAgICAgOiBgJHtwZW5kaW5nQ291bnR9IHNhdmVkIGNoYW5nZSR7cGVuZGluZ0NvdW50ID09PSAxID8gJycgOiAncyd9IHdhaXRpbmcgdG8gc3luY2hyb25pemUuYFxuXG4gIGNvbnN0IGJhY2t1cExhYmVsID1cbiAgICBoYXNCYWNrdXAgJiYgbGFzdFN5bmNlZEF0XG4gICAgICA/IGBMb2NhbCBiYWNrdXAgwrcgVXBkYXRlZCAke2Zvcm1hdERhdGVUaW1lKGxhc3RTeW5jZWRBdCl9YFxuICAgICAgOiAnTm8gc2F2ZWQgaW5mb3JtYXRpb24gb24gdGhpcyBkZXZpY2UgeWV0LidcblxuICBjb25zdCB0b25lID0gIW9ubGluZSB8fCBmYWlsZWRDb3VudCA+IDAgPyAnd2FybmluZycgOiAnaW5mbydcblxuICByZXR1cm4gKFxuICAgIDxkaXZcbiAgICAgIHJvbGU9XCJzdGF0dXNcIlxuICAgICAgYXJpYS1saXZlPVwicG9saXRlXCJcbiAgICAgIGNsYXNzTmFtZT17Y24oXG4gICAgICAgICdib3JkZXItYicsXG4gICAgICAgIHRvbmUgPT09ICd3YXJuaW5nJ1xuICAgICAgICAgID8gJ2JvcmRlci1zdGF0dXMtcGVuZGluZy8zMCBiZy1zdGF0dXMtcGVuZGluZy1iZydcbiAgICAgICAgICA6ICdib3JkZXItYnJhbmQvMjAgYmctYnJhbmQtc29mdCcsXG4gICAgICApfVxuICAgID5cbiAgICAgIDxkaXYgY2xhc3NOYW1lPVwibXgtYXV0byBmbGV4IHctZnVsbCBtYXgtdy1bMTQ0MHB4XSBmbGV4LWNvbCBnYXAtMiBweC00IHB5LTIuNSBzbTpmbGV4LXJvdyBzbTppdGVtcy1jZW50ZXIgc206Z2FwLTQgc206cHgtNiBsZzpweC0xMFwiPlxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggbWluLXctMCBpdGVtcy1zdGFydCBnYXAtMi41IHNtOml0ZW1zLWNlbnRlclwiPlxuICAgICAgICAgIDxzcGFuXG4gICAgICAgICAgICBjbGFzc05hbWU9e2NuKFxuICAgICAgICAgICAgICAnbXQtMC41IGZsZXggc2l6ZS03IHNocmluay0wIGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWNlbnRlciByb3VuZGVkLWZ1bGwgc206bXQtMCcsXG4gICAgICAgICAgICAgIHRvbmUgPT09ICd3YXJuaW5nJ1xuICAgICAgICAgICAgICAgID8gJ2JnLXN0YXR1cy1wZW5kaW5nLzE1IHRleHQtc3RhdHVzLXBlbmRpbmcnXG4gICAgICAgICAgICAgICAgOiAnYmctYnJhbmQvMTAgdGV4dC1icmFuZCcsXG4gICAgICAgICAgICApfVxuICAgICAgICAgID5cbiAgICAgICAgICAgIHshb25saW5lID8gKFxuICAgICAgICAgICAgICBicm93c2VyT25saW5lID8gKFxuICAgICAgICAgICAgICAgIDxDbG91ZE9mZiBjbGFzc05hbWU9XCJzaXplLTRcIiAvPlxuICAgICAgICAgICAgICApIDogKFxuICAgICAgICAgICAgICAgIDxXaWZpT2ZmIGNsYXNzTmFtZT1cInNpemUtNFwiIC8+XG4gICAgICAgICAgICAgIClcbiAgICAgICAgICAgICkgOiBmYWlsZWRDb3VudCA+IDAgPyAoXG4gICAgICAgICAgICAgIDxUcmlhbmdsZUFsZXJ0IGNsYXNzTmFtZT1cInNpemUtNFwiIC8+XG4gICAgICAgICAgICApIDogKFxuICAgICAgICAgICAgICA8UmVmcmVzaEN3IGNsYXNzTmFtZT17c3luY2luZyA/ICdzaXplLTQgYW5pbWF0ZS1zcGluJyA6ICdzaXplLTQnfSAvPlxuICAgICAgICAgICAgKX1cbiAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJtaW4tdy0wXCI+XG4gICAgICAgICAgICA8cCBjbGFzc05hbWU9XCJ0ZXh0LVsxMy41cHhdIGZvbnQtc2VtaWJvbGQgdGV4dC1pbmtcIj57aGVhZGluZ308L3A+XG4gICAgICAgICAgICA8cCBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBnYXAtMS41IHRleHQteHMgdGV4dC1ib2R5XCI+XG4gICAgICAgICAgICAgIDxEYXRhYmFzZSBjbGFzc05hbWU9XCJzaXplLTMuNSBzaHJpbmstMCB0ZXh0LW11dGVkXCIgYXJpYS1oaWRkZW4gLz5cbiAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidHJ1bmNhdGVcIj5cbiAgICAgICAgICAgICAgICB7c3RhdHVzID09PSAnc3luY2hyb25pemVkJ1xuICAgICAgICAgICAgICAgICAgPyAnQWxsIHNhdmVkIGNoYW5nZXMgYXJlIGNvbmZpcm1lZCBieSB0aGUgc2VydmVyLidcbiAgICAgICAgICAgICAgICAgIDogYmFja3VwTGFiZWx9XG4gICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgIDwvcD5cbiAgICAgICAgICAgIHsoc3luY0Vycm9yIHx8IGJhY2t1cEVycm9yKSAmJiAoXG4gICAgICAgICAgICAgIDxwIGNsYXNzTmFtZT1cIm10LTAuNSB0ZXh0LXhzIHRleHQtc3RhdHVzLXJlamVjdGVkXCI+XG4gICAgICAgICAgICAgICAge3N5bmNFcnJvciA/PyBgQmFja3VwIG5vdCB1cGRhdGVkOiAke2JhY2t1cEVycm9yfWB9XG4gICAgICAgICAgICAgIDwvcD5cbiAgICAgICAgICAgICl9XG4gICAgICAgICAgPC9kaXY+XG4gICAgICAgIDwvZGl2PlxuXG4gICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBzaHJpbmstMCBpdGVtcy1jZW50ZXIgZ2FwLTIgc206bWwtYXV0b1wiPlxuICAgICAgICAgIDxMaW5rXG4gICAgICAgICAgICB0bz1cIi9vZmZsaW5lXCJcbiAgICAgICAgICAgIGNsYXNzTmFtZT1cImlubGluZS1mbGV4IGgtOCBpdGVtcy1jZW50ZXIgcm91bmRlZC1sZyBib3JkZXIgYm9yZGVyLWxpbmUgYmctc3VyZmFjZSBweC0zIHRleHQtWzEzcHhdIGZvbnQtbWVkaXVtIHRleHQtaW5rIHRyYW5zaXRpb24tY29sb3JzIGhvdmVyOmJvcmRlci1saW5lLXN0cm9uZ1wiXG4gICAgICAgICAgPlxuICAgICAgICAgICAge3BlbmRpbmdDb3VudCA+IDAgfHwgZmFpbGVkQ291bnQgPiAwID8gJ1N5bmMgZGV0YWlscycgOiAnVmlldyBzYXZlZCBpbmZvJ31cbiAgICAgICAgICA8L0xpbms+XG4gICAgICAgICAgPGJ1dHRvblxuICAgICAgICAgICAgdHlwZT1cImJ1dHRvblwiXG4gICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiB2b2lkIChvbmxpbmUgPyBzeW5jaHJvbml6ZSgpIDogcmV0cnlDb25uZWN0aW9uKCkpfVxuICAgICAgICAgICAgZGlzYWJsZWQ9e2NoZWNraW5nIHx8IHN5bmNpbmd9XG4gICAgICAgICAgICBjbGFzc05hbWU9XCJpbmxpbmUtZmxleCBoLTggaXRlbXMtY2VudGVyIGdhcC0xLjUgcm91bmRlZC1sZyBiZy1icmFuZCBweC0zIHRleHQtWzEzcHhdIGZvbnQtbWVkaXVtIHRleHQtd2hpdGUgdHJhbnNpdGlvbi1vcGFjaXR5IGhvdmVyOm9wYWNpdHktOTAgZGlzYWJsZWQ6b3BhY2l0eS02MFwiXG4gICAgICAgICAgPlxuICAgICAgICAgICAgPFJlZnJlc2hDd1xuICAgICAgICAgICAgICBjbGFzc05hbWU9e2NoZWNraW5nIHx8IHN5bmNpbmcgPyAnc2l6ZS0zLjUgYW5pbWF0ZS1zcGluJyA6ICdzaXplLTMuNSd9XG4gICAgICAgICAgICAgIGFyaWEtaGlkZGVuXG4gICAgICAgICAgICAvPlxuICAgICAgICAgICAge3N5bmNpbmcgPyAnU3luY2hyb25pemluZ+KApicgOiBjaGVja2luZyA/ICdDaGVja2luZ+KApicgOiBvbmxpbmUgPyAnU3luYyBub3cnIDogJ1JldHJ5J31cbiAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgPC9kaXY+XG4gICAgICA8L2Rpdj5cbiAgICA8L2Rpdj5cbiAgKVxufVxuIl19

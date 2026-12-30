@@ -261,7 +261,6 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
     COMPLETED: { bg: 'bg-green-100', text: 'text-green-800' },
     REJECTED: { bg: 'bg-red-100', text: 'text-red-800' },
     CANCELLED: { bg: 'bg-red-100', text: 'text-red-800' },
-    NO_SHOW: { bg: 'bg-orange-100', text: 'text-orange-800' },
     EXPIRED: { bg: 'bg-gray-100', text: 'text-gray-800' },
   }
 
@@ -274,7 +273,6 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
     COMPLETED: 'Completed',
     REJECTED: 'Rejected',
     CANCELLED: 'Cancelled',
-    NO_SHOW: 'No-show',
     EXPIRED: 'Expired',
   }
 

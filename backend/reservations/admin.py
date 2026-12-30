@@ -117,8 +117,6 @@ class ReservationAdmin(admin.ModelAdmin):
         "reminder_sent_at",
         "reminder_email_sent_at",
         "reminder_email_claimed_at",
-        "no_show_marked_at",
-        "no_show_marked_by",
         "operator_assigned_at",
     )
     fieldsets = (
@@ -187,15 +185,8 @@ class ReservationAdmin(admin.ModelAdmin):
                     "reminder_sent_at",
                     "reminder_email_sent_at",
                     "reminder_email_claimed_at",
-                    "no_show_marked_at",
-                    "no_show_marked_by",
                     "rebooked_from",
                     "estimated_total",
-                ),
-                "description": (
-                    "NO_SHOW is recorded by an administrator through the "
-                    "reservation page (or API) after the event has ended; "
-                    "the timestamp and administrator below are audit facts."
                 ),
             },
         ),

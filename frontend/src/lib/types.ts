@@ -613,8 +613,6 @@ export type ReservationStatus =
   | 'COMPLETED'
   | 'REJECTED'
   | 'CANCELLED'
-  /** Marked by an administrator after an approved event ended unattended. */
-  | 'NO_SHOW'
   /** Reached its event start time without being approved. */
   | 'EXPIRED'
 
@@ -734,7 +732,6 @@ export interface ReservationEvent {
     | 'CANCELLED'
     | 'CHECKED_IN'
     | 'CHECKED_OUT'
-    | 'NO_SHOW'
     | 'REMINDER_SENT'
     | 'COMMENT'
     | 'EXPIRED'
@@ -836,13 +833,6 @@ export interface ReservationSummary {
    * same rule the resubmit endpoint enforces.)
    */
   can_edit: boolean
-  /**
-   * Server-computed (staff only): may the current user mark this reservation
-   * as a no-show? True only for an APPROVED, never checked-in reservation
-   * whose calendar date is at least one day in the past (i.e. from the day
-   * after the event onward — not 24 hours after its start time).
-   */
-  can_mark_no_show: boolean
   /**
    * Server-computed: an administrator has requested changes and the
    * reservation is still awaiting review — the requester is expected to edit.
@@ -970,10 +960,6 @@ export interface ReservationDetail extends ReservationSummary {
   early_check_in_override: boolean
   approved_by_name: string
   approved_at: string | null
-  /** Administrator who explicitly marked the reservation as a no-show. */
-  no_show_marked_by_name: string
-  /** When the no-show was recorded (null unless status is NO_SHOW). */
-  no_show_marked_at: string | null
   /** When the automatic three-days-before reminder was delivered. */
   reminder_sent_at: string | null
   items: ReservationItem[]
@@ -1055,8 +1041,6 @@ export type NotificationType = 'RESERVATION' | 'EQUIPMENT' | 'MAINTENANCE' | 'SY
 
 export interface Notification {
   id: number
-  /** `possible_no_show` rows are backed by the active alert record. */
-  source?: 'notification' | 'possible_no_show'
   type: NotificationType
   type_label: string
   title: string
@@ -1065,16 +1049,6 @@ export interface Notification {
   read: boolean
   created_at: string
   time_ago: string
-  stage?: NoShowAlertStage
-  stage_label?: string
-  reference?: string
-  event_name?: string
-  facility?: string
-  requester?: string
-  date?: string
-  start_time?: string
-  time_label?: string
-  no_check_in_label?: string
 }
 
 export interface PushDevice {
@@ -1091,82 +1065,6 @@ export interface PushSubscriptionPayload {
   device_name: string
   endpoint: string
   keys: { p256dh: string; auth: string }
-}
-
-/**
- * Administrator warning for an APPROVED reservation with no recorded check-in.
- *
- * Stage, minutes and labels are computed by the backend; the UI never derives
- * its own policy from the clock. `acknowledged` is the staff "read" state.
- */
-export type NoShowAlertStage = 'UPCOMING' | 'START_REACHED' | 'NO_SHOW_RISK'
-
-export interface NoShowAlert {
-  id: number
-  /** Database id of the reservation (used for the detail link). */
-  reservation: number
-  reference: string
-  event_name: string
-  facility: string
-  facility_id: number
-  requester: string
-  requester_id: number | null
-  date: string
-  start_time: string
-  end_time: string
-  status: ReservationStatus
-  status_label: string
-  stage: NoShowAlertStage
-  stage_label: string
-  acknowledged: boolean
-  acknowledged_at: string | null
-  detected_at: string
-  stage_changed_at: string
-  updated_at: string
-  link: string
-  minutes_until_start: number | null
-  minutes_since_start: number | null
-  time_label: string
-  no_check_in_label: string
-}
-
-/**
- * An overdue reservation that still needs an explicit no-show decision.
- *
- * The backend lists it (scheduled end time passed, no check-in, never
- * cancelled/completed/NO_SHOW) but never changes its status. `can_mark_no_show`
- * is the existing workflow rule, so the UI can say when the administrator
- * action becomes available without duplicating that policy.
- */
-export interface AwaitingNoShowReview {
-  /** Database id of the reservation (used for the detail link). */
-  reservation: number
-  reference: string
-  event_name: string
-  facility: string
-  facility_id: number
-  requester: string
-  requester_id: number | null
-  date: string
-  start_time: string
-  end_time: string
-  status: ReservationStatus
-  status_label: string
-  link: string
-  /** "Ended 2 hours ago" — computed by the backend clock. */
-  time_label: string
-  minutes_since_end: number
-  no_check_in_label: string
-  can_mark_no_show: boolean
-}
-
-/** Dashboard no-show payload: two groups that are never merged. */
-export interface NoShowAlertsResponse {
-  count: number
-  unread: number
-  results: NoShowAlert[]
-  review_count: number
-  awaiting_review: AwaitingNoShowReview[]
 }
 
 /** Compact reservation row for server-computed dashboard lists. */
@@ -1206,7 +1104,6 @@ export interface DashboardSummary {
   external_reservations: number
   facility_utilization: number
   cancellation_rate: number
-  no_show_rate: number
   /** The backend's local date (Asia/Manila) that "today" was computed with. */
   today_date: string
   /** Server-computed in Asia/Manila time (not the browser's clock). */
@@ -1366,7 +1263,6 @@ export interface Utilization {
 
 export interface Insights {
   cancellation_rate: number
-  no_show_rate: number
   peak_periods: { hour: number; count: number }[]
   most_requested: {
     facilities: { facility__name: string; count: number }[]

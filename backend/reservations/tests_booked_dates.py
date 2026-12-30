@@ -4,7 +4,7 @@ The reservation date picker and its Booked Dates view show pending requests
 alongside approved reservations so other requesters can see a facility or
 resource has already been requested — while availability keeps treating only
 approved reservations as confirmed bookings (``AVAILABILITY_BLOCKING_STATUSES``).
-Rejected, cancelled, expired, and no-show reservations never appear, and the
+Rejected, cancelled, and expired reservations never appear, and the
 payload stays free of requester identity and contact details.
 """
 
@@ -130,12 +130,11 @@ class PublicBookedDatesTests(TestCase):
         self.assertEqual(by_name[pending.event_name]["start_time"], "09:00:00")
         self.assertEqual(by_name[pending.event_name]["end_time"], "11:00:00")
 
-    def test_rejected_cancelled_expired_and_no_show_are_not_listed(self):
+    def test_rejected_cancelled_and_expired_are_not_listed(self):
         for status, name in (
             (Reservation.Status.REJECTED, "Rejected Event"),
             (Reservation.Status.CANCELLED, "Cancelled Event"),
             (Reservation.Status.EXPIRED, "Expired Event"),
-            (Reservation.Status.NO_SHOW, "No Show Event"),
         ):
             self._reservation(status=status, event_name=name)
         response = self._get()

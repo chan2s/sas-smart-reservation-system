@@ -68,7 +68,7 @@ store, and no duplicated pricing/availability engine.
 | `facilities` | `Facility`, `FacilityImage`, `OperatingHour`; facility CRUD and gallery |
 | `equipment` | `EquipmentCategory`, `Equipment`, `FacilityResource`, `EquipmentImage`, `MaintenanceRecord`, `SoundSystemOperator`, `EquipmentPackage`, `EquipmentPackageComponent`; facility-resource assignment, maintenance, package/operator availability |
 | `reservations` | Reservation lifecycle, pricing rules and fee snapshots, availability engine, recommendations, approval documents, routing letters, public tracking and OTP edit flows, reschedule requests, expiration, reminders, confirmations |
-| `notifications` | In-app `Notification`, Web Push `PushSubscription`, possible no-show alerts, email service |
+| `notifications` | In-app `Notification`, Web Push `PushSubscription`, email service |
 | `analytics` | Dashboard summary, trends, utilization, requester breakdown, insights, report definitions/preview/export |
 | `chatbot` | Public/role-scoped question answering over a knowledge base |
 
@@ -168,7 +168,6 @@ All routes below were verified in `backend/*/urls.py` or in a viewset action.
 | POST | `/api/reservations/<id>/verify-edit-otp/` | Owner | Applies the encrypted pending edit; resubmits as `PENDING`. |
 | POST | `/api/reservations/<id>/cancel/` | Owner or staff | Enforces cancellation policy. Requester within 2 days → 403 `cancellation_window`; event already ended → refused for everyone. |
 | POST | `/api/reservations/<id>/check_in/` | Owner or staff | Opens 3 hours before start. `override: true` only works for an **admin**. Closed after the event date. |
-| POST | `/api/reservations/<id>/mark-no-show/` | Staff | Only `APPROVED`, never checked in, event date strictly before today. |
 | POST | `/api/reservations/<id>/check_out/` | Staff | Only `ACTIVE`; records inspection fields; sets `COMPLETED`. |
 | GET | `/api/reservations/<id>/payments/` | Staff | Derived payment position for an external reservation. |
 | POST, PATCH | `/api/reservations/<id>/payments/` | Staff | `{payment_type, amount_paid}`; backend derives the required amount. Rejected for internal reservations. |
@@ -251,13 +250,10 @@ All routes below were verified in `backend/*/urls.py` or in a viewset action.
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/api/notifications/` | Authenticated | Own notifications. Staff also receive merged possible-no-show alert rows (`source: "possible_no_show"`). Supports `unread=true`, pagination. |
+| GET | `/api/notifications/` | Authenticated | Own notifications. Supports `unread=true`, pagination. |
 | GET | `/api/notifications/unread_count/` | Authenticated | `{count, notifications, alerts}`. Staff alerts are refreshed on read. |
 | POST | `/api/notifications/mark_all_read/` | Authenticated | Marks notifications and (staff) alerts read. |
 | POST | `/api/notifications/<id>/mark_read/` | Authenticated (own) | Marks one notification read. |
-| GET | `/api/notifications/no-show-alerts/` | Staff | Active alerts plus overdue reservations awaiting review. |
-| POST | `/api/notifications/no-show-alerts/<id>/acknowledge/` | Staff | Acknowledge one alert. |
-| POST | `/api/notifications/no-show-alerts/acknowledge-all/` | Staff | Acknowledge all. |
 | GET | `/api/push/public-key/` | Authenticated | VAPID public key. |
 | GET, POST | `/api/push/subscriptions/` | Authenticated; POST requires approval | Register a **browser Web Push** subscription (HTTPS endpoint from a supported browser push service plus `p256dh`/`auth` keys). |
 | PATCH, DELETE | `/api/push/subscriptions/<id>/` | Authenticated; write requires approval | Toggle/remove a subscription. |
@@ -270,7 +266,7 @@ All routes below were verified in `backend/*/urls.py` or in a viewset action.
 | GET | `/api/analytics/trends/` | Staff | `?months=` |
 | GET | `/api/analytics/utilization/` | Staff | `?days=` (facility + equipment) |
 | GET | `/api/analytics/requester-breakdown/` | Staff | `?days=` |
-| GET | `/api/analytics/insights/` | Staff | Cancellation/no-show rates, peak periods, most requested. |
+| GET | `/api/analytics/insights/` | Staff | Cancellation rate, peak periods, most requested. |
 | GET | `/api/reports/` | Staff | Report definitions. |
 | GET | `/api/reports/<slug>/` | Staff | Preview with optional `from`/`to`. |
 | GET | `/api/reports/<slug>/export/<fmt>/` | Staff | `csv`, `xlsx`, or `json`; binary/streamed response. |
@@ -535,7 +531,7 @@ has not started.
 - `GET /api/reservations/` lists own reservations with filters.
 - `GET /api/reservations/counts/` supplies tab badges.
 - Detail shows eligibility flags from the backend (`can_cancel`, `can_edit`,
-  `can_mark_no_show`, `changes_requested`, check-in window).
+  `changes_requested`, check-in window).
 
 ### 5.3 Create reservation (authenticated wizard)
 
@@ -594,7 +590,7 @@ back to earlier steps.
 - Staff list sees all reservations; filters mirror the web UI (status,
   requester type, organization, date range, facility, equipment, search).
 - A pending request exposes: approve, reject, request changes, cancel,
-  mark no-show (when eligible), resubmit/edit, payments (external), and document
+  resubmit/edit, payments (external), and document
   actions.
 - Approving an external reservation may return 409 `PAYMENT_WARNING`; the UI must
   explicitly acknowledge before retrying with
@@ -636,19 +632,11 @@ Staff can approve, reject, or ask for more information on a `RescheduleRequest`:
   UUID resolved by staff at `GET /api/reservations/checkin/<uuid>/`.
 - Early override: only an `ADMIN` (not STAFF) and only with `override: true`;
   recorded as `early_check_in_override`.
-- Check-in is refused when the reservation date has passed or the status is
-  cancelled/no-show/rejected/completed/expired.
+- Check-in is refused when the scheduled event has ended or the status is
+  cancelled/rejected/completed/expired.
 - Check-out: staff only, `ACTIVE` only. Records facility condition, equipment
   returned, missing items, notes and optional photo; sets `COMPLETED` and marks
   items returned.
-
-### 6.5 No-show
-
-- Staff only and never automatic.
-- Eligible only when `APPROVED`, never checked in, and the event date is at least
-  one day in the past (local timezone).
-- A possible-no-show warning system exists (`PossibleNoShowAlert`) but never
-  changes status; acknowledgement is separate from marking a no-show.
 
 ### 6.6 Documents
 
@@ -701,7 +689,6 @@ Staff can approve, reject, or ask for more information on a `RescheduleRequest`:
 | Payments | no | yes | yes |
 | Check in/out | own check-in | yes | yes |
 | Early check-in override | no | no | yes |
-| Mark no-show | no | yes | yes |
 | Facility/equipment CRUD | no | yes | yes |
 | Organization verification | no | yes | yes |
 | User management | no | no | yes |
@@ -724,7 +711,6 @@ Staff can approve, reject, or ask for more information on a `RescheduleRequest`:
 | `REJECTED` | Staff decision before event | Final |
 | `CANCELLED` | Withdrawn by requester or staff | Final |
 | `EXPIRED` | Never approved before event start | Final |
-| `NO_SHOW` | Approved, event ended, no check-in; explicit admin decision | Final |
 
 **Availability policy:** only `APPROVED` blocks availability
 (`AVAILABILITY_BLOCKING_STATUSES`). The Booked Dates view intentionally includes
@@ -745,7 +731,6 @@ availability rule.
 | `PENDING` | `CANCELLED` | `cancel` | owner or staff |
 | `APPROVED` | `ACTIVE` | `check_in` | owner or staff |
 | `APPROVED` | `CANCELLED` | `cancel` | owner or staff (policy) |
-| `APPROVED` | `NO_SHOW` | `mark-no-show` | staff |
 | `ACTIVE` | `COMPLETED` | `check_out` | staff |
 | `APPROVED` | `APPROVED` | approved reschedule request | staff |
 | terminal | anything | — | refused |
@@ -760,10 +745,6 @@ availability rule.
   - an event whose scheduled end has passed cannot be cancelled by anyone;
   - a non-staff owner cannot cancel when the event date is today or tomorrow;
   - staff are exempt from the 2-day window only.
-- **No-show**:
-  - approved, never checked in, event date strictly before today;
-  - staff only;
-  - concurrent check-in vs no-show resolves under a row lock.
 - **Check-in**:
   - opens 3 hours before start;
   - admin early override only;
@@ -773,8 +754,6 @@ availability rule.
   block approval, but an outstanding balance requires explicit acknowledgement.
 - **Payments are independent of status**; an approved reservation can still read
   unpaid/partially paid.
-- **No-show vs expired vs rejected vs cancelled** are deliberately distinct in
-  UI and reporting; mobile must not collapse them.
 
 ---
 
@@ -1109,8 +1088,7 @@ phone).
 
 - Stored per user with type, title, message, link, read flag, timestamp, and an
   optional unique `event_key` for idempotency.
-- Requesters read only their own; staff feed merges active possible-no-show
-  alerts.
+- Requesters and staff read only their own notifications.
 - Staff notification fan-out targets active `ADMIN` and `STAFF`.
 - Endpoints: list, unread count, mark one read, mark all read.
 - Notification links are **web paths** (for example `/reservations/12`); mobile
@@ -1125,7 +1103,6 @@ phone).
 - CAS routing letter
 - Three-day reminder
 - Check-in reminder
-- No-show notice
 - Edit OTP, reschedule OTP, booker lookup OTP
 - Reschedule submitted/approved/rejected/info requested
 
@@ -1667,7 +1644,6 @@ Each feature uses:
 | Approve/reject/request changes | Action buttons with reason/message | Workflow service |
 | Payments | Staff-only external payment panel | Payment service |
 | Check-in/out | QR + action; inspection form | Workflow service |
-| No-show | Staff action with eligibility flag | No-show service |
 | Approval letters | Optional upload; PDF/DOCX downloads | Approval document service |
 | Routing letters | Staff preview/download; owner CAS only | Routing letter service |
 | Notifications | In-app feed + unread badge | Notification model/API |
@@ -1695,7 +1671,7 @@ Each feature uses:
    automatically.
 5. **Optimistic UI is limited to navigation and read state.** Do not optimistically
    mark a reservation approved, checked in, cancelled, or paid.
-6. **Race conditions are server-resolved.** Approval/check-in/no-show use row
+6. **Race conditions are server-resolved.** Approval/check-in use row
    locks. Mobile handles the resulting 400/403/409 without retrying a different
    action silently.
 7. **Stale cache is labeled.** Never present an old status as live.
@@ -1722,7 +1698,7 @@ Before mobile work, protect the contracts mobile depends on with focused tests:
 - Public reschedule OTP: only approved/not-started, one pending, availability.
 - Authenticated create: idempotency, auto-approval rules, trusted requester type.
 - Approve: payment warning acknowledgement.
-- Cancel/check-in/no-show eligibility boundaries.
+- Cancel/check-in eligibility boundaries.
 - Availability: approved-only blocking, operating hours, 08:00 minimum,
   facility resource caps, maintenance subtraction.
 - Recommendation calculations and pricing totals.
@@ -1775,7 +1751,6 @@ Use a disposable test database and a seeded fixture set:
 - Authenticated create + edit OTP + cancel.
 - Staff approve/reject/request changes.
 - Check-in window/override and check-out.
-- No-show eligibility.
 - Payment warning acknowledgement.
 - External approval document generation and PDF access control.
 - Offline queue sync and duplicate prevention.
@@ -1985,7 +1960,6 @@ app offers, with server eligibility flags driving the UI.
 - Reschedule review.
 - Payments (external).
 - Check-in QR lookup/scan, early override, check-out inspection.
-- No-show.
 - Approval/routing document access.
 - Organization registry/verification.
 - Facility/equipment read screens and core staff edits.
@@ -2033,7 +2007,7 @@ data.
 The mobile app is at parity when, for each role:
 
 - every reservation can be created, viewed, edited (where allowed), approved/
-  rejected, cancelled, checked in/out, rescheduled, and marked no-show through
+  rejected, cancelled, checked in/out, and rescheduled through
   the same backend rules;
 - guest requesters remain account-free and can track/edit/reschedule with email
   OTP;

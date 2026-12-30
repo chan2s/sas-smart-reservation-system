@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useUnreadCount } from '@/hooks/queries'
-import { NotificationCenter } from '@/components/notifications/NoShowAlerts'
+import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { Avatar } from '@/components/ui/Misc'
 import { BrandMark } from '@/components/auth/AuthPanel'
 import { Dropdown, MenuItem } from '@/components/ui/Dropdown'
