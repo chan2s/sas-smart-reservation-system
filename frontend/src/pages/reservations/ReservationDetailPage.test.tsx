@@ -439,3 +439,34 @@ describe('ReservationDetailPage revision request', () => {
   })
 })
 
+describe('ReservationDetailPage payment summary', () => {
+  it('displays the backend remaining downpayment and remaining balance separately', () => {
+    state.reservation = reservation({
+      requester_type: 'EXTERNAL',
+      requester_type_label: 'External Organization',
+      payment: {
+        payment_type: 'DOWN_PAYMENT',
+        payment_type_label: 'Down Payment',
+        total_amount: '25450.00',
+        down_payment_amount: '12725.00',
+        required_amount: '12725.00',
+        amount_paid: '5000.00',
+        remaining_downpayment: '7725.00',
+        remaining_balance: '20450.00',
+        status: 'PARTIALLY_PAID',
+        status_label: 'Partially Paid',
+        is_configured: true,
+        is_outstanding: true,
+        approval_warning: 'Outstanding payment.',
+      },
+    })
+    renderPage()
+
+    const cards = screen.getAllByText('Remaining downpayment').length
+    expect(cards).toBeGreaterThan(0)
+    expect(screen.getAllByText('Remaining balance').length).toBeGreaterThan(0)
+    expect(screen.getByText('₱7,725.00')).toBeInTheDocument()
+    expect(screen.getAllByText('₱20,450.00').length).toBeGreaterThan(0)
+  })
+})
+

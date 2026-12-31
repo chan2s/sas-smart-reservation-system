@@ -112,6 +112,7 @@ class ReservationAdmin(admin.ModelAdmin):
         "total_price_admin",
         "payment_required_amount",
         "payment_status_admin",
+        "remaining_downpayment_admin",
         "remaining_balance_admin",
         "checkin_code",
         "reminder_sent_at",
@@ -162,6 +163,7 @@ class ReservationAdmin(admin.ModelAdmin):
                     "payment_required_amount",
                     "amount_paid",
                     "payment_status_admin",
+                    "remaining_downpayment_admin",
                     "remaining_balance_admin",
                 ),
                 "description": (
@@ -240,6 +242,7 @@ class ReservationAdmin(admin.ModelAdmin):
         colors = {
             Reservation.PaymentStatus.UNPAID: "#b91c1c",
             Reservation.PaymentStatus.PARTIALLY_PAID: "#c2410c",
+            Reservation.PaymentStatus.DOWNPAYMENT_PAID: "#a16207",
             Reservation.PaymentStatus.FULLY_PAID: "#15803d",
         }
         return format_html(
@@ -247,6 +250,15 @@ class ReservationAdmin(admin.ModelAdmin):
             colors[obj.payment_status],
             obj.payment_status_label,
         )
+
+    @admin.display(description="Remaining downpayment")
+    def remaining_downpayment_admin(self, obj):
+        if (
+            obj.requester_type != Reservation.RequesterType.EXTERNAL
+            or not obj.payment_is_configured
+        ):
+            return "—"
+        return f"PHP {obj.remaining_downpayment:,.2f}"
 
     @admin.display(description="Remaining balance")
     def remaining_balance_admin(self, obj):

@@ -346,6 +346,7 @@ class Reservation(models.Model):
     class PaymentStatus(models.TextChoices):
         UNPAID = "UNPAID", "Unpaid"
         PARTIALLY_PAID = "PARTIALLY_PAID", "Partially Paid"
+        DOWNPAYMENT_PAID = "DOWNPAYMENT_PAID", "Downpayment Paid"
         FULLY_PAID = "FULLY_PAID", "Fully Paid"
 
     class EventType(models.TextChoices):
@@ -919,14 +920,24 @@ class Reservation(models.Model):
         )
 
     @property
-    def remaining_balance(self) -> Decimal:
-        """Unpaid portion of the current required down payment/full payment.
+    def remaining_downpayment(self) -> Decimal:
+        """Amount still needed to satisfy the current payment requirement.
 
-        Floored at zero. Payments above the required amount are allowed (they
-        can approach the full rental total) and never produce a negative
-        balance. The recorded amount paid is never altered by recalculation.
+        This is the unpaid portion of the required down payment (or full
+        payment when that type is selected), floored at zero.
         """
-        balance = self.required_payment_amount - self.amount_paid
+        balance = self.required_payment_amount - (self.amount_paid or Decimal("0.00"))
+        return balance if balance > 0 else Decimal("0.00")
+
+    @property
+    def remaining_balance(self) -> Decimal:
+        """Total outstanding amount for the entire reservation.
+
+        Computed from the full rental total, not the required down payment.
+        Floored at zero. Payments above the total are rejected by validation;
+        the recorded amount paid is never altered by recalculation.
+        """
+        balance = self.max_payment_amount - (self.amount_paid or Decimal("0.00"))
         return balance if balance > 0 else Decimal("0.00")
 
     @property
@@ -947,9 +958,11 @@ class Reservation(models.Model):
         """
         if not self.payment_is_configured or self.amount_paid <= 0:
             return self.PaymentStatus.UNPAID
-        if self.amount_paid < self.required_payment_amount:
-            return self.PaymentStatus.PARTIALLY_PAID
-        return self.PaymentStatus.FULLY_PAID
+        if self.amount_paid >= self.max_payment_amount:
+            return self.PaymentStatus.FULLY_PAID
+        if self.amount_paid >= self.required_payment_amount:
+            return self.PaymentStatus.DOWNPAYMENT_PAID
+        return self.PaymentStatus.PARTIALLY_PAID
 
     @property
     def payment_status_label(self) -> str:

@@ -43,6 +43,7 @@ def payment_summary(reservation) -> dict:
     down_payment = money(total * Decimal("0.50"))
     required = money(reservation.required_payment_amount)
     paid = money(reservation.amount_paid)
+    remaining_downpayment = money(reservation.remaining_downpayment)
     remaining = money(reservation.remaining_balance)
     status = reservation.payment_status
     payment_type = reservation.payment_type or Reservation.PaymentType.DOWN_PAYMENT
@@ -53,6 +54,7 @@ def payment_summary(reservation) -> dict:
         "down_payment_amount": down_payment,
         "required_amount": required,
         "amount_paid": paid,
+        "remaining_downpayment": remaining_downpayment,
         "remaining_balance": remaining,
         "status": status,
         "status_label": reservation.payment_status_label,
@@ -168,7 +170,8 @@ def update_payment(reservation, actor, *, payment_type, amount_paid):
                     "Payment information updated: "
                     f"{locked.get_payment_type_display()}, required "
                     f"PHP {required:.2f}, paid PHP {paid:.2f}, remaining "
-                    f"PHP {locked.remaining_balance:.2f}."
+                    f"downpayment PHP {locked.remaining_downpayment:.2f}, "
+                    f"remaining balance PHP {locked.remaining_balance:.2f}."
                 ),
             )
 

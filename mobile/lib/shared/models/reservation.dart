@@ -133,6 +133,7 @@ class PaymentInfo {
     required this.downPaymentAmount,
     required this.requiredAmount,
     required this.amountPaid,
+    required this.remainingDownpayment,
     required this.remainingBalance,
     required this.status,
     required this.statusLabel,
@@ -146,6 +147,7 @@ class PaymentInfo {
   final String downPaymentAmount;
   final String requiredAmount;
   final String amountPaid;
+  final String remainingDownpayment;
   final String remainingBalance;
   final String status;
   final String statusLabel;
@@ -162,6 +164,10 @@ class PaymentInfo {
     ),
     requiredAmount: jsonString(json['required_amount'], fallback: '0.00'),
     amountPaid: jsonString(json['amount_paid'], fallback: '0.00'),
+    remainingDownpayment: jsonString(
+      json['remaining_downpayment'],
+      fallback: jsonString(json['remaining_balance'], fallback: '0.00'),
+    ),
     remainingBalance: jsonString(json['remaining_balance'], fallback: '0.00'),
     status: jsonString(json['status']),
     statusLabel: jsonString(json['status_label']),

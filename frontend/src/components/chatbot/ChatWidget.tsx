@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Bot, SendHorizonal, Trash2, X } from 'lucide-react'
 import { Spinner } from '@/components/ui/Misc'
+import { ClearConversationDialog } from './ClearConversationDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { useChatbot } from '@/hooks/queries'
 import type { ChatbotResponse, ChatbotSuggestion } from '@/lib/types'
@@ -64,7 +65,7 @@ export function ChatWidget() {
   const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null)
   // Message id whose deletion failed — shows a non-blocking inline notice.
   const [deleteErrorId, setDeleteErrorId] = useState<number | null>(null)
-  // Header clear-conversation confirmation (small popover, one at a time).
+  // Header clear-conversation confirmation modal (one at a time).
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
   const { user } = useAuth()
   const { mutate, isPending } = useChatbot()
@@ -198,54 +199,15 @@ export function ChatWidget() {
             </div>
             <div className="flex items-center gap-1">
               {entries.length > 0 && (
-                <div
-                  className="relative"
-                  onKeyDown={(event) => {
-                    if (clearConfirmOpen && event.key === 'Escape') {
-                      setClearConfirmOpen(false)
-                    }
-                  }}
+                <button
+                  type="button"
+                  onClick={requestClear}
+                  disabled={isPending}
+                  className="rounded-lg p-1.5 text-muted transition-colors hover:bg-soft hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Clear conversation"
                 >
-                  <button
-                    type="button"
-                    onClick={requestClear}
-                    disabled={isPending}
-                    className="rounded-lg p-1.5 text-muted transition-colors hover:bg-soft hover:text-ink disabled:pointer-events-none disabled:opacity-40"
-                    aria-label="Clear conversation"
-                  >
-                    <Trash2 className="size-4" aria-hidden />
-                  </button>
-                  {/* Inline confirmation — anchored under the button so no
-                      modal disrupts the chat. Escape cancels; focus starts
-                      on Cancel so Enter cannot immediately destroy the
-                      conversation. */}
-                  {clearConfirmOpen && (
-                    <div
-                      className="absolute right-0 top-full z-10 mt-1.5 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-line bg-surface px-3 py-2 shadow-float"
-                      role="group"
-                      aria-label="Clear conversation confirmation"
-                    >
-                      <span className="text-xs font-medium text-ink">
-                        Clear this conversation?
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setClearConfirmOpen(false)}
-                        autoFocus
-                        className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-body transition-colors hover:bg-soft hover:text-ink"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={clearConversation}
-                        className="rounded-md bg-status-rejected px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-status-rejected/90"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
               )}
               <button
                 type="button"
@@ -404,6 +366,13 @@ export function ChatWidget() {
           </div>
         </div>
       )}
+
+      <ClearConversationDialog
+        open={open && clearConfirmOpen}
+        onClose={() => setClearConfirmOpen(false)}
+        onConfirm={clearConversation}
+        fallbackFocusRef={inputRef}
+      />
     </>
   )
 }

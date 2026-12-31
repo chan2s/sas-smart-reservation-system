@@ -1030,6 +1030,10 @@ export function ReservationDetailPage() {
                         value={formatCurrency(reservation.payment.amount_paid)}
                       />
                       <DetailItem
+                        label="Remaining downpayment"
+                        value={formatCurrency(reservation.payment.remaining_downpayment)}
+                      />
+                      <DetailItem
                         label="Remaining balance"
                         value={
                           <span
@@ -1095,23 +1099,16 @@ export function ReservationDetailPage() {
                         value={formatCurrency(reservation.payment.total_amount)}
                       />
                       <DetailItem
-                        label={
-                          paymentType === 'FULL_PAYMENT'
-                            ? 'Required payment (100%)'
-                            : 'Required downpayment (50%)'
-                        }
-                        value={formatCurrency(
-                          previewRequiredAmount(reservation.payment.total_amount, paymentType),
-                        )}
+                        label="Recorded required amount"
+                        value={formatCurrency(reservation.payment.required_amount)}
                       />
                       <DetailItem
-                        label="Remaining balance"
-                        value={formatCurrency(
-                          previewRemaining(
-                            previewRequiredAmount(reservation.payment.total_amount, paymentType),
-                            amountPaidInput,
-                          ),
-                        )}
+                        label="Recorded remaining downpayment"
+                        value={formatCurrency(reservation.payment.remaining_downpayment)}
+                      />
+                      <DetailItem
+                        label="Recorded remaining balance"
+                        value={formatCurrency(reservation.payment.remaining_balance)}
                       />
                     </div>
                     {paymentError && (
@@ -1121,6 +1118,7 @@ export function ReservationDetailPage() {
                     )}
                     <p className="text-xs text-muted">
                       The backend calculates the required amount from the total reservation price.
+                      The summary above reflects the saved payment record and updates after you save.
                       A down payment does not waive the remaining balance.
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1850,6 +1848,12 @@ export function ReservationDetailPage() {
                     : 'Remaining Downpayment'}
                 </dt>
                 <dd className="text-right font-semibold tabular-nums text-status-maintenance">
+                  {formatCurrency(warningDetails.remaining_downpayment ?? warningDetails.remaining_balance)}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-body">Remaining Balance</dt>
+                <dd className="text-right font-semibold tabular-nums text-status-maintenance">
                   {formatCurrency(warningDetails.remaining_balance)}
                 </dd>
               </div>
@@ -2011,28 +2015,11 @@ function AvatarInitials({ name }: { name: string }) {
 }
 
 function paymentStatusTone(
-  status: 'UNPAID' | 'PARTIALLY_PAID' | 'FULLY_PAID',
+  status: 'UNPAID' | 'PARTIALLY_PAID' | 'DOWNPAYMENT_PAID' | 'FULLY_PAID',
 ): 'rose' | 'orange' | 'emerald' {
   if (status === 'FULLY_PAID') return 'emerald'
-  if (status === 'PARTIALLY_PAID') return 'orange'
+  if (status === 'PARTIALLY_PAID' || status === 'DOWNPAYMENT_PAID') return 'orange'
   return 'rose'
-}
-
-/** Display-only preview; the backend remains authoritative for saved amounts. */
-function previewRequiredAmount(
-  total: string,
-  paymentType: 'DOWN_PAYMENT' | 'FULL_PAYMENT',
-): string {
-  const totalValue = Number.parseFloat(total || '0')
-  if (!Number.isFinite(totalValue)) return '0'
-  return String(paymentType === 'FULL_PAYMENT' ? totalValue : totalValue * 0.5)
-}
-
-function previewRemaining(required: string, paid: string): string {
-  const requiredValue = Number.parseFloat(required || '0')
-  const paidValue = Number.parseFloat(paid || '0')
-  if (!Number.isFinite(requiredValue) || !Number.isFinite(paidValue)) return '0'
-  return String(Math.max(requiredValue - paidValue, 0))
 }
 
 function feeSummary(fee: ReservationFee): string {

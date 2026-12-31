@@ -771,8 +771,11 @@ export interface ReservationPaymentInfo {
   /** Required amount for the selected payment type (50% or 100%). */
   required_amount: string
   amount_paid: string
+  /** Amount still needed to satisfy the required downpayment/full payment. */
+  remaining_downpayment: string
+  /** Total outstanding amount for the entire reservation. */
   remaining_balance: string
-  status: 'UNPAID' | 'PARTIALLY_PAID' | 'FULLY_PAID'
+  status: 'UNPAID' | 'PARTIALLY_PAID' | 'DOWNPAYMENT_PAID' | 'FULLY_PAID'
   status_label: string
   is_configured: boolean
   is_outstanding: boolean

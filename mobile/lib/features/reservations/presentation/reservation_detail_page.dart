@@ -290,7 +290,11 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                   value: money(payment.amountPaid),
                 ),
                 InfoRow(
-                  label: 'Remaining',
+                  label: 'Remaining downpayment',
+                  value: money(payment.remainingDownpayment),
+                ),
+                InfoRow(
+                  label: 'Remaining balance',
                   value: money(payment.remainingBalance),
                   emphasis: true,
                 ),
@@ -676,7 +680,13 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
                               value: money(reservation.payment!.amountPaid),
                             ),
                             InfoRow(
-                              label: 'Remaining',
+                              label: 'Remaining downpayment',
+                              value: money(
+                                reservation.payment!.remainingDownpayment,
+                              ),
+                            ),
+                            InfoRow(
+                              label: 'Remaining balance',
                               value: money(
                                 reservation.payment!.remainingBalance,
                               ),

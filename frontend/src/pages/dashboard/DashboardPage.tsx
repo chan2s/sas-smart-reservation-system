@@ -190,8 +190,8 @@ export function DashboardPage() {
               </h3>
               <p className="mt-1 max-w-xs text-[13px] text-body">
                 {isStaff
-                  ? "Today's calendar is clear â€” new requests awaiting your approval will appear here."
-                  : 'Reservations you book â€” and requests awaiting review â€” will appear here.'}
+                  ? "Today's calendar is clear new requests awaiting your approval will appear here."
+                  : 'Reservations you book and requests awaiting review will appear here.'}
               </p>
               {!isViewOnly && (
                 <Button size="sm" className="mt-4" onClick={() => navigate('/reservations/new')}>

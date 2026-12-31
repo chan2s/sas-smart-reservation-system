@@ -125,6 +125,8 @@ class ExternalReservationPaymentTests(TestCase):
         self.assertEqual(payment["down_payment_amount"], "5000.00")
         self.assertEqual(payment["required_amount"], "5000.00")
         self.assertEqual(payment["payment_type"], "DOWN_PAYMENT")
+        self.assertEqual(payment["remaining_downpayment"], "5000.00")
+        self.assertEqual(payment["remaining_balance"], "10000.00")
         self.assertEqual(payment["status"], "UNPAID")
 
     def test_full_payment_is_automatically_the_whole_total(self):
@@ -135,6 +137,8 @@ class ExternalReservationPaymentTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         payment = response.json()["payment"]
         self.assertEqual(payment["required_amount"], "12000.00")
+        self.assertEqual(payment["remaining_downpayment"], "0.00")
+        self.assertEqual(payment["remaining_balance"], "0.00")
         self.assertEqual(payment["status"], "FULLY_PAID")
 
     def test_total_change_recalculates_requirement_without_touching_payment(self):
@@ -145,7 +149,8 @@ class ExternalReservationPaymentTests(TestCase):
         self._set_total("12000.00", "DOWN_PAYMENT")
         self.assertEqual(self.reservation.required_payment_amount, Decimal("6000.00"))
         self.assertEqual(self.reservation.amount_paid, Decimal("2000.00"))
-        self.assertEqual(self.reservation.remaining_balance, Decimal("4000.00"))
+        self.assertEqual(self.reservation.remaining_downpayment, Decimal("4000.00"))
+        self.assertEqual(self.reservation.remaining_balance, Decimal("10000.00"))
 
     def test_client_cannot_override_the_required_amount(self):
         self._set_total("10000.00", "DOWN_PAYMENT")
@@ -160,14 +165,22 @@ class ExternalReservationPaymentTests(TestCase):
 
         unpaid = self._save_payment(paid="0.00").json()["payment"]
         self.assertEqual(unpaid["status"], "UNPAID")
-        self.assertEqual(unpaid["remaining_balance"], "5000.00")
+        self.assertEqual(unpaid["remaining_downpayment"], "5000.00")
+        self.assertEqual(unpaid["remaining_balance"], "10000.00")
 
         partial = self._save_payment(paid="2000.00").json()["payment"]
         self.assertEqual(partial["status"], "PARTIALLY_PAID")
-        self.assertEqual(partial["remaining_balance"], "3000.00")
+        self.assertEqual(partial["remaining_downpayment"], "3000.00")
+        self.assertEqual(partial["remaining_balance"], "8000.00")
 
-        complete = self._save_payment(paid="5000.00").json()["payment"]
+        downpayment = self._save_payment(paid="5000.00").json()["payment"]
+        self.assertEqual(downpayment["status"], "DOWNPAYMENT_PAID")
+        self.assertEqual(downpayment["remaining_downpayment"], "0.00")
+        self.assertEqual(downpayment["remaining_balance"], "5000.00")
+
+        complete = self._save_payment(paid="10000.00").json()["payment"]
         self.assertEqual(complete["status"], "FULLY_PAID")
+        self.assertEqual(complete["remaining_downpayment"], "0.00")
         self.assertEqual(complete["remaining_balance"], "0.00")
 
     def test_amount_paid_cannot_be_negative_or_exceed_total_price(self):
@@ -189,7 +202,8 @@ class ExternalReservationPaymentTests(TestCase):
         self.assertEqual(body["payment"]["down_payment_amount"], "5000.00")
         self.assertEqual(body["payment"]["required_amount"], "5000.00")
         self.assertEqual(body["payment"]["amount_paid"], "0.00")
-        self.assertEqual(body["payment"]["remaining_balance"], "5000.00")
+        self.assertEqual(body["payment"]["remaining_downpayment"], "5000.00")
+        self.assertEqual(body["payment"]["remaining_balance"], "10000.00")
         self.assertEqual(body["payment"]["status"], "UNPAID")
 
         self.reservation.refresh_from_db()
@@ -215,7 +229,8 @@ class ExternalReservationPaymentTests(TestCase):
         self.assertEqual(warning.status_code, 409)
         payment = warning.json()["payment"]
         self.assertEqual(payment["status"], "PARTIALLY_PAID")
-        self.assertEqual(payment["remaining_balance"], "3000.00")
+        self.assertEqual(payment["remaining_downpayment"], "3000.00")
+        self.assertEqual(payment["remaining_balance"], "8000.00")
 
     def test_complete_downpayment_approves_without_warning(self):
         self._set_total("10000.00", "DOWN_PAYMENT")
@@ -223,7 +238,8 @@ class ExternalReservationPaymentTests(TestCase):
 
         approved = self._approve()
         self.assertEqual(approved.status_code, 200, approved.content)
-        self.assertEqual(approved.json()["payment"]["status"], "FULLY_PAID")
+        self.assertEqual(approved.json()["payment"]["status"], "DOWNPAYMENT_PAID")
+        self.assertEqual(approved.json()["payment"]["remaining_balance"], "5000.00")
         self.assertIsNone(approved.json()["payment"]["approval_warning"])
 
     def test_internal_reservation_approval_is_unchanged(self):
@@ -243,6 +259,78 @@ class ExternalReservationPaymentTests(TestCase):
 
         approved = self._approve()
         self.assertEqual(approved.status_code, 200, approved.content)
+
+    # -- balance calculation scenarios -----------------------------------
+    def test_example_25450_no_payment_and_partial_payment(self):
+        self._set_total("25450.00", "DOWN_PAYMENT")
+        unpaid = self._save_payment(paid="0.00").json()["payment"]
+        self.assertEqual(unpaid["total_amount"], "25450.00")
+        self.assertEqual(unpaid["down_payment_amount"], "12725.00")
+        self.assertEqual(unpaid["required_amount"], "12725.00")
+        self.assertEqual(unpaid["amount_paid"], "0.00")
+        self.assertEqual(unpaid["remaining_downpayment"], "12725.00")
+        self.assertEqual(unpaid["remaining_balance"], "25450.00")
+        self.assertEqual(unpaid["status"], "UNPAID")
+
+        partial = self._save_payment(paid="5000.00").json()["payment"]
+        self.assertEqual(partial["amount_paid"], "5000.00")
+        self.assertEqual(partial["remaining_downpayment"], "7725.00")
+        self.assertEqual(partial["remaining_balance"], "20450.00")
+        self.assertEqual(partial["status"], "PARTIALLY_PAID")
+
+    def test_payment_beyond_downpayment_below_total_keeps_full_balance(self):
+        self._set_total("25450.00", "DOWN_PAYMENT")
+        payment = self._save_payment(paid="15000.00").json()["payment"]
+        self.assertEqual(payment["remaining_downpayment"], "0.00")
+        self.assertEqual(payment["remaining_balance"], "10450.00")
+        self.assertEqual(payment["status"], "DOWNPAYMENT_PAID")
+
+    def test_full_payment_type_has_no_separate_downpayment_paid_state(self):
+        self._set_total("10000.00", "FULL_PAYMENT")
+        partial = self._save_payment(payment_type="FULL_PAYMENT", paid="5000.00").json()["payment"]
+        self.assertEqual(partial["required_amount"], "10000.00")
+        self.assertEqual(partial["remaining_downpayment"], "5000.00")
+        self.assertEqual(partial["remaining_balance"], "5000.00")
+        self.assertEqual(partial["status"], "PARTIALLY_PAID")
+
+    def test_overpayment_is_rejected_and_legacy_overpayment_is_floored(self):
+        self._set_total("10000.00", "DOWN_PAYMENT")
+        self.assertEqual(self._save_payment(paid="10500.00").status_code, 400)
+
+        # Historical/external data could already exceed the total; calculations
+        # must still floor both balances at zero and never go negative.
+        Reservation.objects.filter(pk=self.reservation.pk).update(
+            amount_paid=Decimal("12000.00")
+        )
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.remaining_downpayment, Decimal("0.00"))
+        self.assertEqual(self.reservation.remaining_balance, Decimal("0.00"))
+        self.assertEqual(self.reservation.payment_status, Reservation.PaymentStatus.FULLY_PAID)
+
+    def test_invalid_payment_submissions_do_not_change_confirmed_amount(self):
+        self._set_total("10000.00", "DOWN_PAYMENT")
+        self.assertEqual(self._save_payment(paid="3000.00").status_code, 200)
+        # Rejected/pending-style submissions never record a received amount.
+        self.assertEqual(self._save_payment(paid="-100.00").status_code, 400)
+        self.assertEqual(self._save_payment(paid="20000.00").status_code, 400)
+        self.assertEqual(
+            self._save_payment(payment_type="INVALID", paid="100.00").status_code, 400
+        )
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.amount_paid, Decimal("3000.00"))
+        self.assertEqual(self.reservation.remaining_balance, Decimal("7000.00"))
+
+    def test_multiple_confirmed_payments_are_not_double_counted(self):
+        self._set_total("10000.00", "DOWN_PAYMENT")
+        self._save_payment(paid="2000.00")
+        self._save_payment(paid="2000.00")
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.amount_paid, Decimal("2000.00"))
+
+        payment = self._save_payment(paid="6000.00").json()["payment"]
+        self.assertEqual(payment["amount_paid"], "6000.00")
+        self.assertEqual(payment["remaining_balance"], "4000.00")
+        self.assertEqual(payment["status"], "DOWNPAYMENT_PAID")
 
     # -- authorization ---------------------------------------------------
     def test_requester_cannot_read_or_edit_payment_information(self):

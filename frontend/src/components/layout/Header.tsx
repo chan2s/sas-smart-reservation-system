@@ -394,24 +394,26 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
     <nav
       aria-label="Mobile"
       hidden={hidden}
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-white/10 bg-[var(--nav-background)]/95 pb-[env(safe-area-inset-bottom)] shadow-float backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[var(--nav-background)]/95 pb-[env(safe-area-inset-bottom)] shadow-float backdrop-blur lg:hidden"
     >
-      {primaryNavigationFor(isStaff).slice(0, 5).map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className={({ isActive }) =>
-            cn(
-              'flex min-w-0 flex-1 flex-col items-center gap-1 px-0.5 py-2.5 text-[10px] font-medium transition-colors',
-              isActive ? 'text-[var(--nav-accent)]' : 'text-white/60',
-            )
-          }
-        >
-          <item.icon className="size-5 shrink-0" aria-hidden />
-          <span className="w-full truncate text-center">{item.label}</span>
-        </NavLink>
-      ))}
+      <div className="mx-auto flex w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
+        {primaryNavigationFor(isStaff).slice(0, 5).map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              cn(
+                'flex min-w-0 flex-1 flex-col items-center gap-1 px-0.5 py-2.5 text-[10px] font-medium transition-colors',
+                isActive ? 'text-[var(--nav-accent)]' : 'text-white/60',
+              )
+            }
+          >
+            <item.icon className="size-5 shrink-0" aria-hidden />
+            <span className="w-full truncate text-center">{item.label}</span>
+          </NavLink>
+        ))}
+      </div>
     </nav>
   )
 }

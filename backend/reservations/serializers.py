@@ -434,6 +434,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
             "down_payment_amount": f"{summary['down_payment_amount']:.2f}",
             "required_amount": f"{summary['required_amount']:.2f}",
             "amount_paid": f"{summary['amount_paid']:.2f}",
+            "remaining_downpayment": f"{summary['remaining_downpayment']:.2f}",
             "remaining_balance": f"{summary['remaining_balance']:.2f}",
             "status": summary["status"],
             "status_label": summary["status_label"],
