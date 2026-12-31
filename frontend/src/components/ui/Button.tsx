@@ -14,14 +14,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    'bg-brand text-white hover:bg-brand-dark shadow-sm disabled:bg-brand/60',
+    'bg-brand text-white hover:bg-brand-dark active:bg-brand-dark shadow-sm disabled:bg-brand/60',
   secondary:
-    'bg-brand-soft text-brand hover:bg-brand-faint disabled:text-brand/60',
-  ghost: 'text-body hover:bg-soft hover:text-ink disabled:text-muted',
+    'bg-brand-soft text-brand hover:bg-brand-faint active:bg-brand-faint disabled:text-brand/60',
+  ghost: 'text-body hover:bg-soft hover:text-ink active:bg-softer disabled:text-muted',
   danger:
-    'bg-status-rejected-bg text-status-rejected hover:bg-status-rejected/10 disabled:opacity-60',
+    'bg-status-rejected-bg text-status-rejected hover:bg-status-rejected/10 active:bg-status-rejected/15 disabled:opacity-60',
   outline:
-    'border border-line bg-surface text-ink hover:border-line-strong hover:bg-soft disabled:text-muted',
+    'border border-line bg-surface text-ink hover:border-line-strong hover:bg-soft active:bg-softer disabled:text-muted',
 }
 
 const sizeClasses: Record<Size, string> = {

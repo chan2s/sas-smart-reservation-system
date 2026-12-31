@@ -1059,7 +1059,7 @@ export function ReservationDetailPage() {
                 {!isViewOnly && !paymentEditing && reservation.payment?.is_configured && (
                   <Button
                     className="mt-4"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     onClick={startPaymentEdit}
                   >
