@@ -49,6 +49,7 @@ vi.mock('@/hooks/queries', () => ({
     mutate: state.retryMutate,
     isPending: false,
   }),
+  useRetryConfirmationEmail: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryApprovalDocument: () => ({ mutate: vi.fn(), isPending: false }),
   useResendApprovalEmail: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateReservationPayment: () => ({ mutateAsync: state.paymentMutate, isPending: false }),
@@ -243,14 +244,15 @@ describe('ReservationDetailPage direct editing access', () => {
   it('offers the no-OTP edit form to authorized GSU staff for eligible reservations', () => {
     state.reservation = reservation({ status: 'PENDING', can_edit: true })
     renderPage()
-    expect(screen.getByRole('button', { name: 'Edit reservation' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /more/i }))
+    expect(screen.getByRole('menuitem', { name: 'Edit Reservation' })).toBeTruthy()
   })
 
   it('does not expose the admin edit action to a non-staff viewer', () => {
     state.isStaff = false
     state.reservation = reservation({ status: 'PENDING', can_edit: true })
     renderPage()
-    expect(screen.queryByRole('button', { name: 'Edit reservation' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /more/i })).toBeNull()
   })
 })
 
@@ -267,7 +269,7 @@ describe('ReservationDetailPage approval email status', () => {
     renderPage()
 
     expect(screen.getByText('Approval email')).toBeTruthy()
-    expect(screen.getByText(label)).toBeTruthy()
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0)
   })
 
   it('offers a resend when the approval email was never sent', () => {
@@ -315,8 +317,12 @@ describe('ReservationDetailPage external approval letter', () => {
 })
 
 describe('ReservationDetailPage revision request', () => {
+  function openMoreMenu() {
+    fireEvent.click(screen.getByRole('button', { name: /more/i }))
+  }
+
   function revisionButton() {
-    return screen.queryByRole('button', { name: /send revision request/i })
+    return screen.queryByRole('menuitem', { name: /send revision request/i })
   }
 
   beforeEach(() => {
@@ -325,6 +331,7 @@ describe('ReservationDetailPage revision request', () => {
 
   it('renames the action and opens the revision dialog', () => {
     renderPage()
+    openMoreMenu()
 
     expect(revisionButton()).toBeTruthy()
     expect(screen.queryByRole('button', { name: /request changes/i })).toBeNull()
@@ -355,6 +362,7 @@ describe('ReservationDetailPage revision request', () => {
       revision_email_detail: 'Revision request email sent to maria@school.edu.',
     })
     renderPage()
+    openMoreMenu()
 
     fireEvent.click(revisionButton() as HTMLElement)
     const dialog = screen.getByRole('dialog', { name: 'Send Revision Request' })
@@ -395,6 +403,7 @@ describe('ReservationDetailPage revision request', () => {
         'Revision request recorded, but the email could not be sent. Please try again.',
     })
     renderPage()
+    openMoreMenu()
 
     fireEvent.click(revisionButton() as HTMLElement)
     const dialog = screen.getByRole('dialog', { name: 'Send Revision Request' })
@@ -419,6 +428,7 @@ describe('ReservationDetailPage revision request', () => {
       new ApiError(400, 'A revision request message is required.'),
     )
     renderPage()
+    openMoreMenu()
 
     fireEvent.click(revisionButton() as HTMLElement)
     const dialog = screen.getByRole('dialog', { name: 'Send Revision Request' })

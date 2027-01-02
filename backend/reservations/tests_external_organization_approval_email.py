@@ -375,6 +375,7 @@ class AdminExternalApprovalEmailTests(TestCase):
             organization_type="",
             organization_id=internal.id,
             contact_person="",
+            contact_email="internal-office@campus.edu",
         )
 
         self.assertEqual(response.status_code, 201, response.content)

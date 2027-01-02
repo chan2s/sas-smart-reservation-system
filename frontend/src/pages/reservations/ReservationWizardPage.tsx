@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -817,11 +818,29 @@ export function ReservationWizardPage() {
     }
   }, [stepError, stepKey, missingDetails, availabilityOk])
 
+  // Administrator-created internal organization reservation: the recipient
+  // email must be present and valid (pre-filled from the organization record
+  // when it has one, otherwise entered by the administrator).
+  const adminInternalOrganization =
+    isAdmin && requesterType === 'CAMPUS' && adminOrganization && !adminOrganizationIsNew
+      ? adminOrganization
+      : null
+  const adminRecipientEmail = external.contact_email.trim()
+  const adminRecipientEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminRecipientEmail)
+  const adminRecipientEmailOk = !adminInternalOrganization || adminRecipientEmailValid
+  const adminRecipientEmailMissing =
+    Boolean(adminInternalOrganization) && !adminRecipientEmail
+
   // Final submission additionally re-validates on the backend (HTTP 409 on
   // conflict), but the button stays disabled until a check for the CURRENT
   // configuration has actually succeeded.
   const canSubmit =
-    scheduleComplete && !dateInvalid && canProceed && availabilityOk && resourcesReady
+    scheduleComplete &&
+    !dateInvalid &&
+    canProceed &&
+    availabilityOk &&
+    resourcesReady &&
+    adminRecipientEmailOk
 
   // A new reservation reached the review step while online, then the backend
   // became unreachable. It can be saved locally and submitted later; the
@@ -853,7 +872,7 @@ export function ReservationWizardPage() {
     ? publicFlow
       ? requesterBlockedReasons.length === 0
       : true
-    : Boolean(adminOrganizationId || adminOrganizationIsNew)
+    : Boolean(adminOrganizationId || adminOrganizationIsNew) && adminRecipientEmailOk
   const requesterBlockedReason = requesterBlockedReasons.join(' ')
   const stepFieldsValid =
     stepKey === 'requester'
@@ -913,6 +932,14 @@ export function ReservationWizardPage() {
       setStepError('Search for an existing organization or add a new one to continue.')
       return
     }
+    if (stepKey === 'requester' && isAdmin && !adminRecipientEmailOk) {
+      setStepError(
+        adminRecipientEmailMissing
+          ? 'This organization does not have a configured email address. Enter an email address to continue.'
+          : 'Enter a valid email address to receive the reservation confirmation and approval documents.',
+      )
+      return
+    }
     if (stepKey === 'requester' && publicFlow && !requesterStepValid) {
       setStepError(requesterBlockedReason ?? 'Complete the required organization details.')
       return
@@ -970,6 +997,11 @@ export function ReservationWizardPage() {
     // returns 409, but never send a request for a configuration that has not
     // passed the current availability check.
     if ((!canSubmit && !canQueueOffline) || facilityId == null || missingDetails.length > 0) return
+    if (!adminRecipientEmailOk) {
+      setStepError('Enter a valid email address for the organization recipient.')
+      setStep(0)
+      return
+    }
     const draft: WizardDraft = {
       facilityId,
       dateISO,
@@ -1059,7 +1091,10 @@ export function ReservationWizardPage() {
         ...(isAdmin
           ? adminOrganizationIsNew
             ? {}
-            : { organizationId: Number(adminOrganizationId) }
+            : {
+                organizationId: Number(adminOrganizationId),
+                contactEmail: external.contact_email,
+              }
           : publicFlow && requesterType === 'CAMPUS'
           ? {
               contactEmail: external.contact_email,
@@ -1556,7 +1591,15 @@ export function ReservationWizardPage() {
                   contact_email: organization.contact_email ?? '',
                 })
               } else {
-                setExternal(EMPTY_EXTERNAL)
+                // Internal organization: pre-fill the recipient from its
+                // configured email. The field stays editable so the admin can
+                // override it for this reservation without changing the
+                // organization record.
+                setExternal({
+                  ...EMPTY_EXTERNAL,
+                  organization: organization.organization_name,
+                  contact_email: organization.contact_email ?? '',
+                })
               }
             }}
             pendingNewOrganizationName={
@@ -1579,6 +1622,70 @@ export function ReservationWizardPage() {
             showErrors={stepError != null}
           />
         )}
+
+        {stepKey === 'requester' && isAdmin && adminInternalOrganization && (() => {
+          const configuredEmail = (adminInternalOrganization.contact_email ?? '').trim()
+          const missing = !configuredEmail
+          const showError = (stepError != null || missing) && !adminRecipientEmailValid
+          return (
+            <div className="mx-auto mt-5 w-full max-w-5xl">
+              <Card className="!rounded-xl !border-slate-200 !shadow-none p-5 sm:p-6">
+                {missing ? (
+                  <p
+                    role="alert"
+                    className="mb-4 flex items-start gap-2 rounded-lg border border-status-pending/25 bg-status-pending-bg px-3.5 py-2.5 text-sm text-status-pending"
+                  >
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span>
+                      This organization does not have a configured email address. Please
+                      provide an email address to receive the reservation confirmation and
+                      approval documents.
+                    </span>
+                  </p>
+                ) : (
+                  <p className="mb-4 text-sm text-body">
+                    The recipient below is filled from the organization&apos;s configured
+                    email. You can change it for this reservation without changing the
+                    organization record.
+                  </p>
+                )}
+                <Field
+                  label="Email recipient"
+                  htmlFor="admin-organization-recipient-email"
+                  required
+                  hint="The reservation confirmation and approval documents are sent to this address."
+                >
+                  <Input
+                    id="admin-organization-recipient-email"
+                    type="email"
+                    value={external.contact_email}
+                    onChange={(event) =>
+                      setExternal((current) => ({
+                        ...current,
+                        contact_email: event.target.value,
+                      }))
+                    }
+                    maxLength={254}
+                    autoComplete="email"
+                    className={cn(
+                      reservationControlClass,
+                      showError && reservationInvalidControlClass,
+                    )}
+                    required
+                    aria-invalid={showError}
+                  />
+                </Field>
+                {showError && (
+                  <p role="alert" className="mt-2 text-xs text-status-rejected">
+                    {adminRecipientEmailMissing
+                      ? 'Enter an email address for this organization.'
+                      : 'Enter a valid email address.'}
+                  </p>
+                )}
+              </Card>
+            </div>
+          )
+        })()}
 
         {stepKey === 'facility' && (
           <StepFacility
@@ -1684,6 +1791,12 @@ export function ReservationWizardPage() {
                           ? 'Internal Organization'
                           : `External Organization · ${adminOrganization?.organization_type_label || ''}`}
                       </p>
+                      {adminOrganization?.organization_type === 'INTERNAL' &&
+                        external.contact_email.trim() && (
+                          <p className="mt-0.5 break-all text-xs text-muted">
+                            Confirmation email: {external.contact_email.trim()}
+                          </p>
+                        )}
                     </div>
                   </div>
                 </Card>

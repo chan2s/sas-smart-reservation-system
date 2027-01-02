@@ -1,16 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Clock3,
   Download,
   Eye,
   FileText,
   Mail,
+  MoreVertical,
+  Pencil,
   Printer,
   QrCode,
   RotateCw,
@@ -22,6 +25,7 @@ import {
   useReservation,
   useReservationAction,
   useRetryApprovalEmail,
+  useRetryConfirmationEmail,
   useRetryApprovalDocument,
   useResendApprovalEmail,
   useUpdateReservationPayment,
@@ -31,13 +35,23 @@ import { api, ApiError, endpoints } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
+import { Dropdown, MenuItem } from '@/components/ui/Dropdown'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { StatusBadge, Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Field, Input, Select, Textarea } from '@/components/ui/Form'
 import { draftForReservationEdit, draftFromReservation, saveDraft } from '@/lib/reservationDraft'
 import { EmptyState, Skeleton } from '@/components/ui/Misc'
-import { cn, formatCurrency, formatDateTime, formatTime } from '@/lib/utils'
+import {
+  applyPesoInputChange,
+  cn,
+  formatCurrency,
+  formatDateTime,
+  formatPesoInput,
+  formatTime,
+  padPesoInput,
+  toPesoInputValue,
+} from '@/lib/utils'
 import type {
   ReservationDetail,
   ReservationEvent,
@@ -65,6 +79,7 @@ export function ReservationDetailPage() {
   const { data: reservation, isLoading, isError, error, refetch } = useReservation(reservationId)
   const action = useReservationAction(reservationId)
   const retryEmail = useRetryApprovalEmail(reservationId)
+  const retryConfirmationEmail = useRetryConfirmationEmail(reservationId)
   const retryDocument = useRetryApprovalDocument(reservationId)
   const resendExternalEmail = useResendApprovalEmail(reservationId)
   const uploadApprovalImage = useUploadApprovalLetterImage(reservationId)
@@ -85,6 +100,8 @@ export function ReservationDetailPage() {
   const [paymentEditing, setPaymentEditing] = useState(false)
   const [paymentType, setPaymentType] = useState<'DOWN_PAYMENT' | 'FULL_PAYMENT'>('DOWN_PAYMENT')
   const [amountPaidInput, setAmountPaidInput] = useState('')
+  const amountPaidRef = useRef<HTMLInputElement | null>(null)
+  const amountPaidCaretRef = useRef<number | null>(null)
   const [paymentError, setPaymentError] = useState('')
   const [warningPayment, setWarningPayment] = useState<ReservationPaymentInfo | null>(null)
   const [checkingPayment, setCheckingPayment] = useState(false)
@@ -100,6 +117,16 @@ export function ReservationDetailPage() {
   useEffect(() => () => {
     if (approvalPreviewUrl) URL.revokeObjectURL(approvalPreviewUrl)
   }, [approvalPreviewUrl])
+
+  useLayoutEffect(() => {
+    const caret = amountPaidCaretRef.current
+    if (caret === null) return
+    amountPaidCaretRef.current = null
+    const input = amountPaidRef.current
+    if (input && document.activeElement === input) {
+      input.setSelectionRange(caret, caret)
+    }
+  }, [amountPaidInput])
 
   useEffect(() => {
     const url = routingPreview?.url
@@ -264,16 +291,35 @@ export function ReservationDetailPage() {
   function startPaymentEdit() {
     const payment = reservation?.payment
     setPaymentType(payment?.payment_type === 'FULL_PAYMENT' ? 'FULL_PAYMENT' : 'DOWN_PAYMENT')
-    setAmountPaidInput(payment?.amount_paid ?? '0.00')
+    setAmountPaidInput(toPesoInputValue(payment?.amount_paid ?? '0.00'))
     setPaymentError('')
     setPaymentEditing(true)
+  }
+
+  function handleAmountPaidChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.target
+    const result = applyPesoInputChange(
+      input.value,
+      formatPesoInput(amountPaidInput),
+      amountPaidInput,
+      input.selectionStart ?? input.value.length,
+    )
+    if (result.raw === amountPaidInput) {
+      // No state change means no re-render, so restore the field right here.
+      const display = formatPesoInput(result.raw)
+      if (input.value !== display) input.value = display
+      input.setSelectionRange(result.caret, result.caret)
+      return
+    }
+    amountPaidCaretRef.current = result.caret
+    setAmountPaidInput(result.raw)
   }
 
   async function savePayment() {
     const current = reservation
     if (!current) return
     const total = Number.parseFloat(current.payment?.total_amount ?? current.estimated_total ?? '0')
-    const paid = Number.parseFloat(amountPaidInput || '0')
+    const paid = Number.parseFloat(amountPaidInput.replace(/,/g, '') || '0')
     if (!Number.isFinite(paid) || paid < 0) {
       setPaymentError('The amount paid cannot be negative.')
       return
@@ -503,6 +549,17 @@ export function ReservationDetailPage() {
     })
   }
 
+  function runRetryConfirmationEmail() {
+    retryConfirmationEmail.mutate(undefined, {
+      onSuccess: (result) => toast(result.detail, result.sent ? 'success' : 'error'),
+      onError: (error) =>
+        toast(
+          error instanceof ApiError ? error.message : 'Could not send the confirmation email.',
+          'error',
+        ),
+    })
+  }
+
   function runResendExternalApprovalEmail() {
     resendExternalEmail.mutate(undefined, {
       onSuccess: (result) => toast(result.detail, result.approval_email_status === 'SENT' ? 'success' : 'error'),
@@ -644,42 +701,7 @@ export function ReservationDetailPage() {
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {canCheckIn && (
-            <Button
-              variant="secondary"
-              icon={<QrCode className="size-4" />}
-              onClick={() => navigate(`/reservations/${reservation.id}/check-in`)}
-            >
-              View QR check-in
-            </Button>
-          )}
-          {canCheckIn && reservation.status === 'APPROVED' && (
-            <Button
-              icon={<ClipboardCheck className="size-4" />}
-              onClick={() => {
-                if (!checkInWindowOpen && isAdmin) setModal('checkin-override')
-                else runCheckIn(false)
-              }}
-              disabled={!checkInWindowOpen && !isAdmin}
-              loading={action.isPending}
-              title={
-                !checkInWindowOpen && !isAdmin
-                  ? `Check-in opens at ${checkInOpenLabel}`
-                  : undefined
-              }
-            >
-              Check in
-            </Button>
-          )}
-          {canCheckOut && (
-            <Button
-              icon={<ClipboardCheck className="size-4" />}
-              onClick={() => navigate(`/reservations/${reservation.id}/check-out`)}
-            >
-              Check out & inspect
-            </Button>
-          )}
+        <div className="flex max-w-full flex-wrap items-center gap-2.5">
           {canApprove && (
             <Button
               icon={<CheckCircle2 className="size-4" />}
@@ -698,24 +720,85 @@ export function ReservationDetailPage() {
               Reject
             </Button>
           )}
-          {canRequestChanges && (
-            <Button
-              variant="outline"
-              icon={<Mail className="size-4" />}
-              onClick={openRevisionModal}
-            >
-              Send Revision Request
-            </Button>
-          )}
-          {isStaff && reservation.can_edit && !isViewOnly && (
-            <Button variant="outline" onClick={startEdit}>
-              Edit reservation
-            </Button>
-          )}
           {canCancel && (
-            <Button variant="ghost" onClick={() => setModal('cancel')}>
-              Cancel reservation
+            <Button variant="outline" onClick={() => setModal('cancel')}>
+              Cancel Reservation
             </Button>
+          )}
+          {(canCheckIn || canCheckOut || canRequestChanges ||
+            (isStaff && reservation.can_edit && !isViewOnly)) && (
+            <Dropdown
+              align="right"
+              trigger={
+                <span className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-line-strong hover:bg-soft active:bg-softer">
+                  <MoreVertical className="size-4" aria-hidden />
+                  More
+                  <ChevronDown className="size-3.5 text-muted" aria-hidden />
+                </span>
+              }
+            >
+              {(close) => (
+                <>
+                  {canCheckIn && (
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        navigate(`/reservations/${reservation.id}/check-in`)
+                      }}
+                    >
+                      <QrCode className="size-4 text-muted" /> View QR check-in
+                    </MenuItem>
+                  )}
+                  {canCheckIn && reservation.status === 'APPROVED' && (
+                    <MenuItem
+                      disabled={!checkInWindowOpen && !isAdmin}
+                      title={
+                        !checkInWindowOpen && !isAdmin
+                          ? `Check-in opens at ${checkInOpenLabel}`
+                          : undefined
+                      }
+                      onClick={() => {
+                        close()
+                        if (!checkInWindowOpen && isAdmin) setModal('checkin-override')
+                        else runCheckIn(false)
+                      }}
+                    >
+                      <ClipboardCheck className="size-4 text-muted" /> Check in
+                    </MenuItem>
+                  )}
+                  {canCheckOut && (
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        navigate(`/reservations/${reservation.id}/check-out`)
+                      }}
+                    >
+                      <ClipboardCheck className="size-4 text-muted" /> Check out & inspect
+                    </MenuItem>
+                  )}
+                  {canRequestChanges && (
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        openRevisionModal()
+                      }}
+                    >
+                      <Mail className="size-4 text-muted" /> Send Revision Request
+                    </MenuItem>
+                  )}
+                  {isStaff && reservation.can_edit && !isViewOnly && (
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        startEdit()
+                      }}
+                    >
+                      <Pencil className="size-4 text-muted" /> Edit Reservation
+                    </MenuItem>
+                  )}
+                </>
+              )}
+            </Dropdown>
           )}
         </div>
         {cancellationNotice && (
@@ -1084,14 +1167,14 @@ export function ReservationDetailPage() {
                       </Field>
                       <Field label="Amount paid (₱)" htmlFor="payment-paid">
                         <Input
+                          ref={amountPaidRef}
                           id="payment-paid"
-                          type="number"
-                          min="0"
-                          max={reservation.payment.total_amount}
-                          step="0.01"
+                          type="text"
                           inputMode="decimal"
-                          value={amountPaidInput}
-                          onChange={(event) => setAmountPaidInput(event.target.value)}
+                          autoComplete="off"
+                          value={formatPesoInput(amountPaidInput)}
+                          onChange={handleAmountPaidChange}
+                          onBlur={() => setAmountPaidInput((raw) => padPesoInput(raw))}
                         />
                       </Field>
                       <DetailItem
@@ -1510,6 +1593,43 @@ export function ReservationDetailPage() {
                           loading={retryEmail.isPending}
                         >
                           Resend email
+                        </Button>
+                      )}
+                    </span>
+                  }
+                />
+              )}
+              {isStaff && reservation.requester_type !== 'EXTERNAL' && (
+                <DetailItem
+                  label="Confirmation email"
+                  wide
+                  value={
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+                          reservation.confirmation_email_sent_at
+                            ? 'border-status-available/25 bg-status-available-bg text-status-available'
+                            : 'border-status-pending/25 bg-status-pending-bg text-status-pending',
+                        )}
+                      >
+                        <span className="size-1.5 rounded-full bg-current" />
+                        {reservation.confirmation_email_sent_at ? 'Sent' : 'Not sent'}
+                      </span>
+                      {reservation.confirmation_email_sent_at && (
+                        <span className="text-xs text-muted">
+                          Sent {formatDateTime(reservation.confirmation_email_sent_at)}
+                        </span>
+                      )}
+                      {!reservation.confirmation_email_sent_at && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={<Mail className="size-4" aria-hidden />}
+                          loading={retryConfirmationEmail.isPending}
+                          onClick={runRetryConfirmationEmail}
+                        >
+                          Retry confirmation email
                         </Button>
                       )}
                     </span>

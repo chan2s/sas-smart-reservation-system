@@ -1139,8 +1139,24 @@ def resolve_requester_email(reservation, actor=None) -> str:
 
     from reservations.models import Reservation
 
+    # An internal-organization reservation created by staff has no individual
+    # requester account. Its recipient is the reservation's own contact_email
+    # (the organization's configured address or the administrator's override),
+    # falling back to the organization record's configured address.
+    internal_organization_recipient = bool(
+        reservation.requester is None
+        and reservation.organization_ref_id
+        and reservation.requester_type == Reservation.RequesterType.CAMPUS
+        and reservation.organization_ref.organization_type == "INTERNAL"
+    )
     if reservation.requester and reservation.requester.email:
         email = reservation.requester.email.strip()
+    elif internal_organization_recipient:
+        email = (
+            reservation.contact_email
+            or reservation.organization_ref.contact_email
+            or ""
+        ).strip()
     elif (
         reservation.requester is None
         and reservation.created_by_id
@@ -1160,8 +1176,13 @@ def resolve_requester_email(reservation, actor=None) -> str:
     }
     # Never let the *external* fallback collapse onto the approving/staff
     # account. When a real requester account exists the address above is the
-    # authenticated relationship and is trusted by definition.
-    if reservation.requester is None and email in staff_emails:
+    # authenticated relationship and is trusted by definition. An explicit
+    # internal-organization recipient is also honoured as entered.
+    if (
+        reservation.requester is None
+        and email in staff_emails
+        and not internal_organization_recipient
+    ):
         return ""
 
     try:

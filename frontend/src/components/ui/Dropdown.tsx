@@ -73,17 +73,26 @@ export function MenuItem({
   onClick,
   children,
   danger,
+  disabled,
+  title,
 }: {
   onClick?: () => void
   children: ReactNode
   danger?: boolean
+  disabled?: boolean
+  title?: string
 }) {
   return (
     <button
+      type="button"
       role="menuitem"
       onClick={onClick}
+      disabled={disabled}
+      title={title}
       className={cn(
         'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        disabled && 'cursor-not-allowed opacity-50',
         danger
           ? 'text-status-rejected hover:bg-status-rejected-bg'
           : 'text-ink hover:bg-soft',

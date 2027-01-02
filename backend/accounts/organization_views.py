@@ -228,6 +228,17 @@ class InternalOrganizationListView(generics.ListAPIView):
     serializer_class = OrganizationBriefSerializer
     pagination_class = None
 
+    def get_serializer_class(self):
+        # Only authenticated GSU staff get the configured contact email (used
+        # to pre-fill the recipient on an administrator-created reservation).
+        # Public callers keep the identity-only brief.
+        user = getattr(self.request, "user", None)
+        if user is not None and user.is_authenticated and user.is_gso_staff:
+            from .serializers import OrganizationStaffBriefSerializer
+
+            return OrganizationStaffBriefSerializer
+        return OrganizationBriefSerializer
+
     def get_queryset(self):
         return Organization.objects.filter(
             organization_type=Organization.OrganizationType.INTERNAL,

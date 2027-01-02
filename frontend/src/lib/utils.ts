@@ -188,6 +188,127 @@ export function formatCurrency(value: string | number): string {
   })}`
 }
 
+/** Add thousand separators to the integer digits of a peso amount. */
+function groupDigits(digits: string): string {
+  const trimmed = digits.replace(/^0+(?=\d)/, '')
+  return trimmed.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+/**
+ * Clean typed peso text into a raw input value: digits and at most one dot,
+ * with no more than two decimal digits. Groups commas are removed.
+ */
+export function sanitizePesoInput(value: string): string {
+  const cleaned = value.replace(/[^\d.]/g, '')
+  const dot = cleaned.indexOf('.')
+  if (dot === -1) return cleaned
+  const intPart = cleaned.slice(0, dot)
+  const decPart = cleaned.slice(dot + 1).replace(/\./g, '').slice(0, 2)
+  return `${intPart}.${decPart}`
+}
+
+/**
+ * Render a raw peso input value for display, e.g. "25450" -> "25,450.00".
+ * A value without a typed decimal point always shows two decimals.
+ */
+export function formatPesoInput(raw: string): string {
+  if (!raw) return ''
+  const hasDot = raw.includes('.')
+  const [intRaw, decRaw = ''] = raw.split('.')
+  const grouped = groupDigits(intRaw.replace(/\D/g, '')) || (hasDot ? '0' : '')
+  if (!hasDot) return `${grouped}.00`
+  return `${grouped}.${decRaw}`
+}
+
+/** Turn a saved numeric amount into a raw peso input value. */
+export function toPesoInputValue(value: string | number | null | undefined): string {
+  const text = typeof value === 'number' ? value.toFixed(2) : String(value ?? '').trim()
+  const raw = sanitizePesoInput(text)
+  // A whole amount such as "5000.00" stays in integer mode so typing extends it.
+  return /^\d+\.00$/.test(raw) ? raw.slice(0, -3) : raw
+}
+
+/** Complete a typed decimal part to two places, e.g. "25450.7" -> "25450.70". */
+export function padPesoInput(raw: string): string {
+  if (!raw || !raw.includes('.')) return raw
+  const [intRaw, decRaw = ''] = raw.split('.')
+  return `${intRaw || '0'}.${decRaw.padEnd(2, '0')}`
+}
+
+/** Map a count of meaningful characters (digits and dot) to a caret index. */
+function caretFromMeaningful(display: string, meaningful: number): number {
+  if (meaningful <= 0) return 0
+  let seen = 0
+  for (let index = 0; index < display.length; index += 1) {
+    if (/[\d.]/.test(display[index])) {
+      if (seen === meaningful) return index
+      seen += 1
+    }
+  }
+  return display.length
+}
+
+function countMeaningful(value: string): number {
+  return value.replace(/[^\d.]/g, '').length
+}
+
+export interface PesoInputEdit {
+  raw: string
+  caret: number
+}
+
+/**
+ * Apply one edit to the peso input and return the raw value plus the caret
+ * position in the formatted display. Commas and the automatic ".00" suffix are
+ * display-only, so editing stays natural and the caret never jumps to the end.
+ */
+export function applyPesoInputChange(
+  nextValue: string,
+  previousDisplay: string,
+  previousRaw: string,
+  caretPosition: number,
+): PesoInputEdit {
+  const caret = Math.max(0, Math.min(caretPosition, nextValue.length))
+  const virtualDecimals = previousRaw !== '' && !previousRaw.includes('.')
+
+  if (virtualDecimals && previousDisplay.endsWith('.00')) {
+    const intDisplay = previousDisplay.slice(0, -3)
+    const suffixStart = intDisplay.length
+
+    if (nextValue.endsWith('.00')) {
+      const editable = nextValue.slice(0, -3)
+      const editableCaret = Math.min(caret, editable.length)
+      const raw = sanitizePesoInput(editable)
+      return {
+        raw,
+        caret: caretFromMeaningful(formatPesoInput(raw), countMeaningful(editable.slice(0, editableCaret))),
+      }
+    }
+
+    // Typing inside the virtual ".00" suffix appends to the integer part.
+    if (nextValue.startsWith(intDisplay) && caret > suffixStart) {
+      const editable =
+        nextValue.slice(0, suffixStart) + nextValue.slice(suffixStart + 3)
+      const beforeCaret =
+        caret <= suffixStart
+          ? nextValue.slice(0, caret)
+          : nextValue.slice(0, suffixStart) + nextValue.slice(suffixStart + 3, caret)
+      const raw = sanitizePesoInput(editable)
+      return {
+        raw,
+        caret: caretFromMeaningful(formatPesoInput(raw), countMeaningful(beforeCaret)),
+      }
+    }
+  }
+
+  const raw = sanitizePesoInput(nextValue)
+  const beforeCaret = sanitizePesoInput(nextValue.slice(0, caret))
+  return {
+    raw,
+    caret: caretFromMeaningful(formatPesoInput(raw), countMeaningful(beforeCaret)),
+  }
+}
+
 export function weekdayLabel(dayOfWeek: number): string {
   return ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][
     dayOfWeek

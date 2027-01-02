@@ -1534,6 +1534,39 @@ class ReservationViewSet(viewsets.ModelViewSet):
         )
 
     @action(detail=True, methods=["post"], permission_classes=[IsGsoStaff, IsAccountApprovedOrReadOnly])
+    def retry_confirmation_email(self, request, pk=None):
+        """Retry the booking-confirmation email for a saved reservation.
+
+        Staff-only. Idempotent: ``deliver_booking_confirmation`` claims the
+        reservation atomically and never sends twice once the email was
+        accepted, so a retry can only fill in a missing delivery. The helper
+        never raises; a failed send leaves the reservation unchanged.
+        """
+        reservation = self.get_object()
+        if reservation.confirmation_email_sent_at is not None:
+            return Response(
+                {
+                    "detail": "Confirmation email already sent.",
+                    "sent": True,
+                    "confirmation_email_sent_at": reservation.confirmation_email_sent_at,
+                }
+            )
+        sent = confirmations.deliver_booking_confirmation(reservation.pk)
+        reservation.refresh_from_db()
+        sent = sent or reservation.confirmation_email_sent_at is not None
+        return Response(
+            {
+                "detail": (
+                    "Confirmation email sent."
+                    if sent
+                    else "Confirmation email could not be sent."
+                ),
+                "sent": sent,
+                "confirmation_email_sent_at": reservation.confirmation_email_sent_at,
+            }
+        )
+
+    @action(detail=True, methods=["post"], permission_classes=[IsGsoStaff, IsAccountApprovedOrReadOnly])
     def retry_approval_document(self, request, pk=None):
         """Retry external letter generation without changing reservation status."""
         reservation = self.get_object()

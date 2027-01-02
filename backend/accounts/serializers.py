@@ -50,6 +50,18 @@ class OrganizationBriefSerializer(serializers.ModelSerializer):
         )
 
 
+class OrganizationStaffBriefSerializer(OrganizationBriefSerializer):
+    """Staff-only brief that also includes the configured contact email.
+
+    Used by the internal-organization picker in the administrator reservation
+    form so the recipient address can be pre-filled. Public callers keep the
+    identity-only brief (never contact details).
+    """
+
+    class Meta(OrganizationBriefSerializer.Meta):
+        fields = OrganizationBriefSerializer.Meta.fields + ("contact_email",)
+
+
 class OrganizationMemberSerializer(serializers.ModelSerializer):
     """A user belonging to an organization (staff-facing only)."""
 

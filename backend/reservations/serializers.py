@@ -308,6 +308,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
     # requested changes that have not been superseded by a decision — the
     # state in which the requester is expected to edit and resubmit.
     changes_requested = serializers.SerializerMethodField()
+    confirmation_email_sent_at = serializers.DateTimeField(read_only=True)
     approval_email_status = serializers.CharField(read_only=True)
     approval_email_status_label = serializers.CharField(
         source="get_approval_email_status_display", read_only=True
@@ -378,6 +379,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
             "estimated_total",
             "fees",
             "payment",
+            "confirmation_email_sent_at",
             "approval_email_status",
             "approval_email_status_label",
             "generated_approval_status",
@@ -632,6 +634,7 @@ class ReservationListSerializer(serializers.ModelSerializer):
             data["approval_email_sent_at"] = None
             data["approval_email_attempts"] = 0
             data["approval_email_last_error"] = ""
+            data["confirmation_email_sent_at"] = None
         return data
 
 
@@ -1140,6 +1143,25 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
             attrs["organization"] = organization.organization_name
             if organization.organization_type == Organization.OrganizationType.INTERNAL:
                 attrs["organization_type"] = ""
+                # The organization's configured address is the default
+                # recipient. An administrator-provided address overrides it
+                # for this reservation only (the registry record is never
+                # changed here). Without either address the reservation has
+                # no way to deliver its confirmation/approval email.
+                recipient = (attrs.get("contact_email") or "").strip()
+                if not recipient:
+                    recipient = (organization.contact_email or "").strip()
+                if not recipient:
+                    raise serializers.ValidationError(
+                        {
+                            "contact_email": (
+                                "This organization does not have a configured email "
+                                "address. Provide an email address to receive the "
+                                "reservation confirmation and approval documents."
+                            )
+                        }
+                    )
+                attrs["contact_email"] = recipient
             else:
                 attrs["organization_type"] = (
                     Reservation.ORGANIZATION_TYPE_FROM_ORGANIZATION.get(
@@ -1350,12 +1372,6 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
         user = getattr(request, "user", None) if request else None
         authenticated = bool(user and user.is_authenticated)
 
-        # For campus reservations, use the user's email if not provided
-        contact_email = validated_data.get("contact_email", "")
-        if not contact_email and authenticated:
-            contact_email = user.email
-            validated_data["contact_email"] = contact_email
-
         # Who the reservation is FOR: someone on whose behalf staff booked,
         # the external-organization member themselves, or the signed-in user.
         if self.context.get("public_submission"):
@@ -1373,6 +1389,16 @@ class ReservationCreateSerializer(_ReservationCreateMixin, serializers.ModelSeri
             requester = user
         else:
             requester = None
+
+        # For a personal campus reservation, use the user's own email if the
+        # client did not send one. An organization reservation must never
+        # collapse its recipient onto the creating administrator's account;
+        # its contact_email is the organization/recipient address resolved
+        # above.
+        contact_email = (validated_data.get("contact_email") or "").strip()
+        if not contact_email and authenticated and requester is user:
+            contact_email = user.email
+        validated_data["contact_email"] = contact_email
 
         # An external reservation with only a typed organization name (public
         # intake or manual admin entry) resolves its registry record here, in

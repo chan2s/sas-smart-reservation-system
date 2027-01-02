@@ -557,6 +557,17 @@ export function useRetryApprovalEmail(id: number | null) {
   })
 }
 
+export function useRetryConfirmationEmail(id: number | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => endpoints.retryConfirmationEmail(id as number),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['reservation', id] })
+      void queryClient.invalidateQueries({ queryKey: ['reservations'] })
+    },
+  })
+}
+
 export function useRetryApprovalDocument(id: number | null) {
   const queryClient = useQueryClient()
   return useMutation({

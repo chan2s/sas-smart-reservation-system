@@ -1054,6 +1054,12 @@ export const endpoints = {
       approval_email_status: string
       approval_email_status_label: string
     }>(`/api/reservations/${id}/retry_approval_email/`, {}),
+  retryConfirmationEmail: (id: number) =>
+    api.post<{
+      detail: string
+      sent: boolean
+      confirmation_email_sent_at: string | null
+    }>(`/api/reservations/${id}/retry_confirmation_email/`, {}),
   retryApprovalDocument: (id: number) =>
     api.post<ReservationDetail>(`/api/reservations/${id}/retry_approval_document/`, {}),
   resendApprovalEmail: (id: number) =>

@@ -180,6 +180,8 @@ export interface InternalOrganization {
   verification_status: VerificationStatus
   verification_status_label: string
   status_label: string
+  /** Configured organization email (returned to GSU staff only). */
+  contact_email?: string
 }
 
 export interface OrganizationMember {
@@ -868,6 +870,7 @@ export interface ReservationSummary {
   cas_routing_letter_generated_at: string | null
   approval_pdf_available: boolean
   approval_docx_available: boolean
+  confirmation_email_sent_at?: string | null
   approval_email_sent_at: string | null
   approval_email_attempts: number
   approval_email_last_error: string
